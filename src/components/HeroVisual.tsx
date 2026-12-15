@@ -7,10 +7,12 @@ export const HeroVisual: React.FC = () => {
       <div className="rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_20px_50px_-15px_rgba(23,35,61,0.1)] sm:p-6">
         <div className="flex items-center justify-between border-b border-[#E5EAF2] pb-4">
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
-            <span className="ml-2 font-['JetBrains_Mono'] text-xs font-medium text-[#64748B]">
+            <img
+              src="/epino-logo-mark.png"
+              alt="EPINO mark"
+              className="h-6 w-6 rounded object-contain"
+            />
+            <span className="font-['JetBrains_Mono'] text-xs font-medium text-[#64748B]">
               epino-engineering-workspace
             </span>
           </div>

@@ -2,25 +2,30 @@ import React from 'react';
 
 interface EpinoLogoProps {
   compact?: boolean;
+  variant?: 'horizontal' | 'full';
 }
 
-export const EpinoLogo: React.FC<EpinoLogoProps> = ({ compact = false }) => {
+export const EpinoLogo: React.FC<EpinoLogoProps> = ({
+  compact = false,
+  variant = 'horizontal',
+}) => {
+  if (variant === 'full') {
+    return (
+      <img
+        src="/epino-logo-full.png"
+        alt="EPINO Solutions"
+        className="h-auto w-40 object-contain select-none"
+      />
+    );
+  }
+
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#17233D] shadow-sm ring-1 ring-[#2457D6]/20">
-        <svg
-          className="h-5 w-5"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M5 5.5H19V8.8H9V10.7H16.8V13.8H9V15.7H19V19H5V5.5Z"
-            fill="#FFFFFF"
-          />
-          <rect x="15.5" y="10.7" width="3.5" height="3.1" rx="0.6" fill="#4779ED" />
-        </svg>
-      </div>
+      <img
+        src="/epino-logo-mark.png"
+        alt="EPINO logo"
+        className="h-10 w-10 shrink-0 rounded-lg object-contain"
+      />
       <div className="flex flex-col leading-none">
         <span className="font-['Plus_Jakarta_Sans'] text-[19px] font-extrabold tracking-[0.14em] text-[#17233D]">
           EPINO

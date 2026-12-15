@@ -20,15 +20,26 @@ export const AboutPage: React.FC = () => {
       {/* Header */}
       <section className="border-b border-[#E5EAF2] bg-[#F5F7FB] py-14 sm:py-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
-            About {COMPANY_INFO.name}
-          </p>
-          <h1 className="mt-2 max-w-3xl text-3xl font-extrabold text-[#17233D] sm:text-4xl">
-            Engineering Practical, Scalable Digital Products
-          </h1>
-          <p className="mt-4 max-w-3xl text-base leading-relaxed text-[#64748B]">
-            {COMPANY_INFO.description}
-          </p>
+          <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+            <div>
+              <p className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
+                About {COMPANY_INFO.name}
+              </p>
+              <h1 className="mt-2 max-w-3xl text-3xl font-extrabold text-[#17233D] sm:text-4xl">
+                Engineering Practical, Scalable Digital Products
+              </h1>
+              <p className="mt-4 max-w-3xl text-base leading-relaxed text-[#64748B]">
+                {COMPANY_INFO.description}
+              </p>
+            </div>
+            <div className="shrink-0 rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-xs">
+              <img
+                src="/epino-logo-full.png"
+                alt="EPINO Solutions Official Brand Logo"
+                className="h-28 w-auto object-contain"
+              />
+            </div>
+          </div>
         </div>
       </section>
 
