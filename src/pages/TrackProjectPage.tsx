@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Mail,
   MessageSquareText,
+  Phone,
   Search,
 } from 'lucide-react';
 import { PROJECT_STAGES, TrackedInquiry } from '../types/project';
@@ -301,6 +302,15 @@ export const TrackProjectPage: React.FC = () => {
                             {new Date(item.updatedAt).toLocaleString()}
                           </span>
                         </div>
+                        {item.phone && (
+                          <div className="flex items-center gap-2 text-[#64748B]">
+                            <Phone className="h-3.5 w-3.5 text-[#2457D6]" />
+                            <span>
+                              <strong className="text-[#17233D]">Contact Phone:</strong>{' '}
+                              {item.phone}
+                            </span>
+                          </div>
+                        )}
                         {item.livePreviewUrl && (
                           <a
                             href={item.livePreviewUrl}

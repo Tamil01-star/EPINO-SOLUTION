@@ -57,6 +57,7 @@ export async function createInquiryFromAdmin(payload) {
   const p = payload || {};
   const name = String(p.name || '').trim();
   const email = String(p.email || '').trim();
+  const phone = p.phone ? String(p.phone).trim() : null;
   const company = String(p.company || '').trim();
   const projectType = String(p.projectType || '').trim();
   const budget = p.budget ? String(p.budget).trim() : null;
@@ -89,15 +90,16 @@ export async function createInquiryFromAdmin(payload) {
   const { rows } = await db.query(
     `
     INSERT INTO epino_contact_inquiries (
-      name, email, company, project_type, budget, description,
+      name, email, phone, company, project_type, budget, description,
       status, project_stage, progress_percent, admin_notes,
       estimated_delivery, live_preview_url
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
     RETURNING *
     `,
     [
       name,
       email,
+      phone,
       company,
       projectType,
       budget,
@@ -147,6 +149,7 @@ export async function updateInquiryFromAdmin(idInput, payload) {
     p.progressPercent !== undefined ? clampProgress(p.progressPercent, current.progressPercent) : current.progressPercent;
   const nextName = p.name !== undefined ? String(p.name).trim() || current.name : current.name;
   const nextEmail = p.email !== undefined ? String(p.email).trim() || current.email : current.email;
+  const nextPhone = p.phone !== undefined ? (String(p.phone).trim() || null) : (current.phone || null);
   const nextCompany = p.company !== undefined ? String(p.company).trim() || current.company : current.company;
   const nextProjectType =
     p.projectType !== undefined ? String(p.projectType).trim() || current.projectType : current.projectType;
@@ -164,16 +167,17 @@ export async function updateInquiryFromAdmin(idInput, payload) {
     UPDATE epino_contact_inquiries SET
       name = $2,
       email = $3,
-      company = $4,
-      project_type = $5,
-      budget = $6,
-      description = $7,
-      status = $8,
-      project_stage = $9,
-      progress_percent = $10,
-      admin_notes = $11,
-      estimated_delivery = $12,
-      live_preview_url = $13,
+      phone = $4,
+      company = $5,
+      project_type = $6,
+      budget = $7,
+      description = $8,
+      status = $9,
+      project_stage = $10,
+      progress_percent = $11,
+      admin_notes = $12,
+      estimated_delivery = $13,
+      live_preview_url = $14,
       updated_at = NOW()
     WHERE id = $1
     RETURNING *
@@ -182,6 +186,7 @@ export async function updateInquiryFromAdmin(idInput, payload) {
       id,
       nextName,
       nextEmail,
+      nextPhone,
       nextCompany,
       nextProjectType,
       nextBudget,

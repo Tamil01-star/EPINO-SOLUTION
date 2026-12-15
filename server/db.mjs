@@ -54,6 +54,7 @@ export function mapRowToInquiry(row) {
     trackingCode: row.tracking_code || `EPINO-${row.id}`,
     name: row.name,
     email: row.email,
+    phone: row.phone || '',
     company: row.company,
     projectType: row.project_type,
     budget: row.budget || null,
@@ -114,6 +115,7 @@ export async function ensureSchemaAndSeed(forceReseed = false) {
           tracking_code TEXT,
           name TEXT NOT NULL,
           email TEXT NOT NULL,
+          phone TEXT,
           company TEXT NOT NULL,
           project_type TEXT NOT NULL,
           budget TEXT,
@@ -132,6 +134,7 @@ export async function ensureSchemaAndSeed(forceReseed = false) {
       await db.query(`
         ALTER TABLE epino_contact_inquiries
           ADD COLUMN IF NOT EXISTS tracking_code TEXT,
+          ADD COLUMN IF NOT EXISTS phone TEXT,
           ADD COLUMN IF NOT EXISTS project_stage TEXT NOT NULL DEFAULT 'Inquiry Received',
           ADD COLUMN IF NOT EXISTS progress_percent INTEGER NOT NULL DEFAULT 10,
           ADD COLUMN IF NOT EXISTS admin_notes TEXT,

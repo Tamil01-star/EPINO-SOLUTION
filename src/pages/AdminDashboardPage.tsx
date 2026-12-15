@@ -52,6 +52,7 @@ const STATUSES: ProjectStatus[] = [
 interface InquiryDraft {
   name: string;
   email: string;
+  phone: string;
   company: string;
   projectType: string;
   budget: string;
@@ -67,6 +68,7 @@ interface InquiryDraft {
 const EMPTY_INQUIRY_DRAFT: InquiryDraft = {
   name: '',
   email: '',
+  phone: '',
   company: '',
   projectType: 'Web Application Development',
   budget: '',
@@ -214,6 +216,7 @@ export const AdminDashboardPage: React.FC = () => {
     setInquiryDraft({
       name: inq.name,
       email: inq.email,
+      phone: inq.phone || '',
       company: inq.company,
       projectType: inq.projectType,
       budget: inq.budget || '',
@@ -256,6 +259,7 @@ export const AdminDashboardPage: React.FC = () => {
       id: editingInquiryId,
       name: inquiryDraft.name.trim(),
       email: inquiryDraft.email.trim(),
+      phone: inquiryDraft.phone.trim(),
       company: inquiryDraft.company.trim(),
       projectType: inquiryDraft.projectType.trim(),
       budget: inquiryDraft.budget.trim() || null,
@@ -817,8 +821,19 @@ export const AdminDashboardPage: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs text-[#64748B]">
-                        <span className="font-semibold text-[#17233D]">{inq.email}</span>{' '}
-                        {inq.budget ? `• Budget: ${inq.budget}` : ''} •{' '}
+                        <span className="font-semibold text-[#17233D]">{inq.email}</span>
+                        {inq.phone ? (
+                          <>
+                            {' • '}
+                            <a
+                              href={`tel:${inq.phone}`}
+                              className="font-semibold text-[#2457D6] hover:underline"
+                            >
+                              {inq.phone}
+                            </a>
+                          </>
+                        ) : null}
+                        {inq.budget ? ` • Budget: ${inq.budget}` : ''} •{' '}
                         {new Date(inq.createdAt).toLocaleString()}
                       </p>
                     </div>
@@ -1162,6 +1177,19 @@ export const AdminDashboardPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#17233D]">
+                    Mobile / Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={inquiryDraft.phone}
+                    onChange={(e) => setInquiryDraft({ ...inquiryDraft, phone: e.target.value })}
+                    placeholder="+91 98765 43210"
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
                     Company / Organization *
                   </label>
                   <input
@@ -1173,7 +1201,7 @@ export const AdminDashboardPage: React.FC = () => {
                     className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[#17233D]">
                     Project Type *
                   </label>

@@ -11,9 +11,10 @@ function escapeHtml(value) {
 }
 
 function validateInquiry(payload) {
-  const { name, email, company, projectType, budget, description } = payload || {};
+  const { name, email, phone, company, projectType, budget, description } = payload || {};
   const cleanName = String(name || '').trim();
   const cleanEmail = String(email || '').trim();
+  const cleanPhone = phone ? String(phone).trim() : null;
   const cleanCompany = String(company || '').trim();
   const cleanType = String(projectType || '').trim();
   const cleanBudget = budget ? String(budget).trim() : null;
@@ -34,6 +35,7 @@ function validateInquiry(payload) {
     data: {
       name: cleanName,
       email: cleanEmail,
+      phone: cleanPhone,
       company: cleanCompany,
       projectType: cleanType,
       budget: cleanBudget,
@@ -60,6 +62,10 @@ function buildInquiryEmailHtml(inquiry, inquiryId, createdAt) {
             <tr>
               <td style="padding: 8px 0; color: #64748B;">Email</td>
               <td style="padding: 8px 0; font-weight: 600; color: #2457D6;">${escapeHtml(inquiry.email)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #64748B;">Mobile / Phone</td>
+              <td style="padding: 8px 0; font-weight: 600; color: #17233D;">${escapeHtml(inquiry.phone || 'Not provided')}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; color: #64748B;">Company / Org</td>
@@ -110,15 +116,16 @@ export async function processContactInquiry(payload) {
   const { rows } = await db.query(
     `
     INSERT INTO epino_contact_inquiries (
-      name, email, company, project_type, budget, description,
+      name, email, phone, company, project_type, budget, description,
       status, project_stage, progress_percent
     )
-    VALUES ($1, $2, $3, $4, $5, $6, 'new', 'Inquiry Received', 10)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, 'new', 'Inquiry Received', 10)
     RETURNING id, created_at
     `,
     [
       inquiry.name,
       inquiry.email,
+      inquiry.phone,
       inquiry.company,
       inquiry.projectType,
       inquiry.budget,
