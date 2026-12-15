@@ -117,7 +117,7 @@ const EMPTY_DRAFT: EditorDraft = {
   category: 'Web Applications',
   status: 'Live Deployed',
   technologiesText: 'React, TypeScript, Tailwind CSS',
-  githubUrl: 'https://github.com/Tamil01-star',
+  githubUrl: '',
   liveUrl: '',
   previewImage: '/projects/placeholders/engineering-library-placeholder.svg',
   featuresText: '',
@@ -418,10 +418,6 @@ export const AdminDashboardPage: React.FC = () => {
       setFormError('Short description must be at least 10 characters.');
       return;
     }
-    if (!draft.githubUrl.trim().startsWith('http')) {
-      setFormError('Enter a valid GitHub repository URL.');
-      return;
-    }
 
     const technologies = draft.technologiesText
       .split(',')
@@ -691,9 +687,7 @@ export const AdminDashboardPage: React.FC = () => {
                           />
                           <div>
                             <p className="font-semibold text-[#17233D]">{proj.title}</p>
-                            <p className="font-['JetBrains_Mono'] text-[11px] text-[#64748B]">
-                              {proj.repoName}
-                            </p>
+                            <p className="text-[11px] text-[#64748B]">{proj.status}</p>
                           </div>
                         </div>
                       </td>
@@ -703,28 +697,18 @@ export const AdminDashboardPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-4 text-xs">
-                        <div className="flex flex-col gap-1">
+                        {proj.liveUrl ? (
                           <a
-                            href={proj.githubUrl}
+                            href={proj.liveUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-[#17233D] hover:text-[#2457D6]"
+                            className="font-medium text-[#16A36A] hover:underline"
                           >
-                            GitHub Repo ↗
+                            Live URL ↗
                           </a>
-                          {proj.liveUrl ? (
-                            <a
-                              href={proj.liveUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-medium text-[#16A36A] hover:underline"
-                            >
-                              Live URL ↗
-                            </a>
-                          ) : (
-                            <span className="text-[#64748B]">Source Only</span>
-                          )}
-                        </div>
+                        ) : (
+                          <span className="text-[#64748B]">In-House Build</span>
+                        )}
                       </td>
                       <td className="px-4 py-4 text-center">
                         <button
@@ -942,7 +926,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <form onSubmit={handleSaveProject} className="mt-5 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[#17233D]">
                     Project Title *
                   </label>
@@ -950,17 +934,6 @@ export const AdminDashboardPage: React.FC = () => {
                     type="text"
                     value={draft.title}
                     onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#17233D]">
-                    Repository Name
-                  </label>
-                  <input
-                    type="text"
-                    value={draft.repoName}
-                    onChange={(e) => setDraft({ ...draft, repoName: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -1000,30 +973,17 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-[#17233D]">
-                    GitHub Repository URL *
-                  </label>
-                  <input
-                    type="url"
-                    value={draft.githubUrl}
-                    onChange={(e) => setDraft({ ...draft, githubUrl: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#17233D]">
-                    Live Deployment URL (Optional)
-                  </label>
-                  <input
-                    type="url"
-                    value={draft.liveUrl}
-                    onChange={(e) => setDraft({ ...draft, liveUrl: e.target.value })}
-                    placeholder="https://..."
-                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Live Deployment URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={draft.liveUrl}
+                  onChange={(e) => setDraft({ ...draft, liveUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
               </div>
 
               <div>

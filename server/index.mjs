@@ -93,8 +93,8 @@ app.post('/api/projects', requireAdmin, async (req, res) => {
     }
     const p = req.body || {};
 
-    if (!p.title || !p.shortDescription || !p.githubUrl) {
-      return res.status(400).json({ error: 'Title, shortDescription, and githubUrl are required.' });
+    if (!p.title || !p.shortDescription) {
+      return res.status(400).json({ error: 'Title and shortDescription are required.' });
     }
 
     const id = p.id || `epino-${Date.now()}`;
@@ -124,7 +124,7 @@ app.post('/api/projects', requireAdmin, async (req, res) => {
         p.category || 'Web Applications',
         p.status || (p.liveUrl ? 'Live Deployed' : 'Source Code Available'),
         JSON.stringify(Array.isArray(p.technologies) ? p.technologies : []),
-        p.githubUrl,
+        p.githubUrl || '',
         p.liveUrl || null,
         p.previewImage || '/projects/placeholders/engineering-library-placeholder.svg',
         p.fullPageImage || null,

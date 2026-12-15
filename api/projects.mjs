@@ -70,7 +70,7 @@ export default async function handler(req, res) {
           p.category || 'Web Applications',
           p.status || (p.liveUrl ? 'Live Deployed' : 'Source Code Available'),
           JSON.stringify(Array.isArray(p.technologies) ? p.technologies : []),
-          p.githubUrl,
+          p.githubUrl || '',
           p.liveUrl || null,
           p.previewImage || '/projects/placeholders/engineering-library-placeholder.svg',
           p.fullPageImage || null,
