@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Compass,
   Cpu,
-  Github,
   Layers,
   ShieldCheck,
   Sparkles,
@@ -210,15 +209,13 @@ export const HomePage: React.FC = () => {
                   About Company & Founder
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <a
-                  href={COMPANY_INFO.founder.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/contact"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-4 py-2.5 text-sm font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
                 >
-                  <Github className="h-4 w-4" />
-                  GitHub Repositories
-                </a>
+                  Start a Project
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
 

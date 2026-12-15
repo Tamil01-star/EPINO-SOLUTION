@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, ExternalLink, Github, CheckCircle2, Code2, Maximize2, Monitor } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { X, ExternalLink, CheckCircle2, Layers, Maximize2, Monitor, ArrowRight } from 'lucide-react';
 import { ProjectItem } from '../types/project';
 
 interface ProjectDetailModalProps {
@@ -42,13 +43,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({ project,
       >
         <div className="flex items-center justify-between border-b border-[#E5EAF2] bg-[#F5F7FB] px-6 py-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[#2457D6]">{project.category}</span>
-              <span className="text-[#CBD5E1]">•</span>
-              <span className="font-['JetBrains_Mono'] text-xs text-[#64748B]">
-                {project.repoName}
-              </span>
-            </div>
+            <span className="text-xs font-semibold text-[#2457D6]">{project.category}</span>
             <h2 id="project-modal-title" className="mt-0.5 text-xl font-bold text-[#17233D]">
               {project.title}
             </h2>
@@ -129,7 +124,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({ project,
               </p>
 
               <h3 className="mt-6 text-sm font-bold tracking-wide text-[#17233D] uppercase">
-                Verified Capabilities & Features
+                Key Capabilities & Features
               </h3>
               <ul className="mt-3 space-y-2">
                 {project.features.map((feat) => (
@@ -160,7 +155,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({ project,
 
               <div className="rounded-xl border border-[#E5EAF2] bg-white p-4">
                 <h3 className="text-xs font-bold tracking-wider text-[#17233D] uppercase">
-                  Project Links
+                  Actions
                 </h3>
                 <div className="mt-3 flex flex-col gap-2.5">
                   {project.liveUrl ? (
@@ -174,21 +169,20 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({ project,
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   ) : (
-                    <div className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-4 py-2.5 text-sm font-semibold text-[#64748B]">
-                      <Code2 className="h-4 w-4 text-[#2457D6]" />
-                      Source Code Available
+                    <div className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-4 py-2.5 text-sm font-semibold text-[#17233D]">
+                      <Layers className="h-4 w-4 text-[#2457D6]" />
+                      In-House Hardware & Firmware
                     </div>
                   )}
 
-                  <a
-                    href={project.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    to="/contact"
+                    onClick={onClose}
                     className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5EAF2] bg-white px-4 py-2.5 text-sm font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
                   >
-                    <Github className="h-4 w-4" />
-                    View GitHub Repository
-                  </a>
+                    Request Similar Solution
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </div>
               </div>
             </div>

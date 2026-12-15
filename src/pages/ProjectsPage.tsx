@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Github, RefreshCw, Search, AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Search, AlertCircle } from 'lucide-react';
 import { useProjectStore } from '../context/ProjectStoreContext';
 import { ProjectCard } from '../components/ProjectCard';
 import { ProjectDetailModal } from '../components/ProjectDetailModal';
@@ -16,8 +17,7 @@ const CATEGORIES: Array<'All Projects' | ProjectCategory> = [
 ];
 
 export const ProjectsPage: React.FC = () => {
-  const { visibleProjects, githubRepos, githubSyncStatus, githubLastSyncedAt, syncGitHub } =
-    useProjectStore();
+  const { visibleProjects } = useProjectStore();
   const [selectedCategory, setSelectedCategory] = useState<'All Projects' | ProjectCategory>(
     'All Projects'
   );
@@ -34,18 +34,11 @@ export const ProjectsPage: React.FC = () => {
       return (
         project.title.toLowerCase().includes(q) ||
         project.shortDescription.toLowerCase().includes(q) ||
-        project.repoName.toLowerCase().includes(q) ||
         project.category.toLowerCase().includes(q) ||
         project.technologies.some((t) => t.toLowerCase().includes(q))
       );
     });
   }, [visibleProjects, selectedCategory, searchQuery]);
-
-  // Identify any newly published public GitHub repos not yet manually curated
-  const extraGitHubRepos = useMemo(() => {
-    const curatedRepoNames = new Set(visibleProjects.map((p) => p.repoName.toLowerCase()));
-    return githubRepos.filter((r) => !curatedRepoNames.has(r.name.toLowerCase()));
-  }, [githubRepos, visibleProjects]);
 
   const pendingScreenshots = visibleProjects.filter((p) => !p.hasRealScreenshot && p.liveUrl);
 
@@ -57,45 +50,25 @@ export const ProjectsPage: React.FC = () => {
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <p className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
-                Verified Portfolio & GitHub Catalog
+                Verified Portfolio
               </p>
               <h1 className="mt-2 text-3xl font-extrabold text-[#17233D] sm:text-4xl">
                 Our Projects
               </h1>
               <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#64748B]">
                 Live web deployments, AI platforms, educational portals, and IoT engineering
-                systems built by {COMPANY_INFO.brandIdentity}—complete with real website captures
-                and verified GitHub source links.
+                systems built by {COMPANY_INFO.brandIdentity}—complete with live previews and
+                technical overviews.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void syncGitHub(true)}
-                disabled={githubSyncStatus === 'loading'}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E5EAF2] bg-white px-4 py-2.5 text-xs font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${githubSyncStatus === 'loading' ? 'animate-spin' : ''}`}
-                />
-                {githubSyncStatus === 'loading'
-                  ? 'Syncing GitHub...'
-                  : githubSyncStatus === 'rate-limited'
-                    ? 'GitHub Rate Limited (Cached)'
-                    : 'Sync GitHub Repos'}
-              </button>
-
-              <a
-                href={`${COMPANY_INFO.founder.githubUrl}?tab=repositories`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#17233D] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#2457D6]"
-              >
-                <Github className="h-3.5 w-3.5" />
-                All Repositories
-              </a>
-            </div>
+            <Link
+              to="/contact"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#2457D6] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1D48B8]"
+            >
+              Start a Similar Project
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
           {/* Search & Category Filters */}
@@ -137,22 +110,12 @@ export const ProjectsPage: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, stack, repo..."
+                placeholder="Search title, stack, category..."
                 aria-label="Search projects"
                 className="w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] py-2 pr-3.5 pl-9 text-sm text-[#17233D] transition-colors focus:border-[#2457D6] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
-
-          {githubLastSyncedAt && (
-            <p className="mt-3 text-xs text-[#64748B]">
-              GitHub API synced {githubRepos.length} public repositories for{' '}
-              <span className="font-['JetBrains_Mono'] font-medium text-[#17233D]">
-                {COMPANY_INFO.founder.githubUsername}
-              </span>{' '}
-              ({new Date(githubLastSyncedAt).toLocaleTimeString()}).
-            </p>
-          )}
         </div>
       </section>
 
@@ -190,48 +153,15 @@ export const ProjectsPage: React.FC = () => {
             </div>
           )}
 
-          {/* Extra live repos if newly added on GitHub */}
-          {extraGitHubRepos.length > 0 && (
-            <div className="mt-14 rounded-2xl border border-[#E5EAF2] bg-[#F5F7FB] p-6">
-              <h2 className="text-lg font-bold text-[#17233D]">
-                Additional Public GitHub Repositories
-              </h2>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Automatically discovered via the live GitHub API.
-              </p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {extraGitHubRepos.map((repo) => (
-                  <a
-                    key={repo.id}
-                    href={repo.html_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl border border-[#E5EAF2] bg-white p-4 transition-colors hover:border-[#2457D6]/40"
-                  >
-                    <p className="text-sm font-bold text-[#17233D]">{repo.name}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-[#64748B]">
-                      {repo.description || 'Public GitHub repository'}
-                    </p>
-                    {repo.language && (
-                      <span className="mt-3 inline-block rounded bg-[#EEF4FF] px-2 py-0.5 font-['JetBrains_Mono'] text-[11px] text-[#2457D6]">
-                        {repo.language}
-                      </span>
-                    )}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Transparent status record for unavailable screenshots */}
           {pendingScreenshots.length > 0 && (
             <div className="mt-12 flex items-start gap-3 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-4 text-xs text-[#64748B]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#2457D6]" />
               <div>
-                <span className="font-semibold text-[#17233D]">Screenshot Verification Note:</span>{' '}
+                <span className="font-semibold text-[#17233D]">Preview Notice:</span>{' '}
                 {pendingScreenshots.map((p) => p.title).join(', ')} currently displays a branded
-                placeholder because its live Vercel deployment URL returned HTTP 404 during browser
-                capture. All other deployed applications use live captured screenshots.
+                placeholder while its live deployment URL is unavailable. All other deployed
+                applications display live captured previews.
               </div>
             </div>
           )}

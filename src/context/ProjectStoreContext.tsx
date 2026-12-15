@@ -159,9 +159,7 @@ export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, []);
 
-  useEffect(() => {
-    void syncGitHub(false);
-  }, [syncGitHub]);
+  // Public GitHub repository syncing is disabled on public pages.
 
   const addProject = useCallback(async (project: ProjectItem) => {
     setProjects((prev) => [project, ...prev]);
