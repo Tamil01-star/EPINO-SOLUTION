@@ -74,6 +74,10 @@ function buildInquiryEmailHtml(inquiry, inquiryId, createdAt) {
               <td style="padding: 8px 0; font-weight: 600; color: #17233D;">${escapeHtml(inquiry.budget || 'Not specified')}</td>
             </tr>
             <tr>
+              <td style="padding: 8px 0; color: #64748B;">Tracking Code</td>
+              <td style="padding: 8px 0; font-weight: 700; color: #2457D6;">EPINO-${inquiryId}</td>
+            </tr>
+            <tr>
               <td style="padding: 8px 0; color: #64748B;">Submitted At</td>
               <td style="padding: 8px 0; color: #17233D;">${escapeHtml(new Date(createdAt).toUTCString())}</td>
             </tr>
@@ -105,8 +109,11 @@ export async function processContactInquiry(payload) {
 
   const { rows } = await db.query(
     `
-    INSERT INTO epino_contact_inquiries (name, email, company, project_type, budget, description)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    INSERT INTO epino_contact_inquiries (
+      name, email, company, project_type, budget, description,
+      status, project_stage, progress_percent
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, 'new', 'Inquiry Received', 10)
     RETURNING id, created_at
     `,
     [
@@ -120,7 +127,13 @@ export async function processContactInquiry(payload) {
   );
 
   const inquiryId = rows[0].id;
+  const trackingCode = `EPINO-${inquiryId}`;
   const createdAt = rows[0].created_at;
+
+  await db.query(
+    'UPDATE epino_contact_inquiries SET tracking_code = $2 WHERE id = $1',
+    [inquiryId, trackingCode]
+  );
 
   let emailSent = false;
   let emailId = null;
@@ -161,6 +174,7 @@ export async function processContactInquiry(payload) {
     body: {
       ok: true,
       inquiryId,
+      trackingCode,
       createdAt,
       emailSent,
       emailId,

@@ -75,3 +75,43 @@ export interface TechnologyCategory {
   subtitle: string;
   items: TechnologyItem[];
 }
+
+export type InquiryStatus =
+  | 'new'
+  | 'reviewed'
+  | 'in_progress'
+  | 'testing'
+  | 'completed'
+  | 'responded';
+
+export const PROJECT_STAGES = [
+  'Inquiry Received',
+  'Requirement Review',
+  'UI/UX Design',
+  'Development',
+  'Testing & QA',
+  'Live Deployed',
+  'Completed',
+] as const;
+
+export type ProjectStage = (typeof PROJECT_STAGES)[number];
+
+export interface TrackedInquiry {
+  id: number;
+  trackingCode: string;
+  name: string;
+  email: string;
+  company: string;
+  projectType: string;
+  budget: string | null;
+  description: string;
+  status: InquiryStatus;
+  projectStage: string;
+  progressPercent: number;
+  adminNotes: string;
+  estimatedDelivery: string;
+  livePreviewUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

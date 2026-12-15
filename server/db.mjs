@@ -48,6 +48,32 @@ export function mapRowToProject(row) {
   };
 }
 
+export function mapRowToInquiry(row) {
+  return {
+    id: Number(row.id),
+    trackingCode: row.tracking_code || `EPINO-${row.id}`,
+    name: row.name,
+    email: row.email,
+    company: row.company,
+    projectType: row.project_type,
+    budget: row.budget || null,
+    description: row.description,
+    status: row.status || 'new',
+    projectStage: row.project_stage || 'Inquiry Received',
+    progressPercent:
+      typeof row.progress_percent === 'number' ? row.progress_percent : 10,
+    adminNotes: row.admin_notes || '',
+    estimatedDelivery: row.estimated_delivery || '',
+    livePreviewUrl: row.live_preview_url || '',
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+    updatedAt: row.updated_at
+      ? new Date(row.updated_at).toISOString()
+      : row.created_at
+        ? new Date(row.created_at).toISOString()
+        : new Date().toISOString(),
+  };
+}
+
 let initializedPromise = null;
 
 export async function ensureSchemaAndSeed(forceReseed = false) {
@@ -85,6 +111,7 @@ export async function ensureSchemaAndSeed(forceReseed = false) {
       await db.query(`
         CREATE TABLE IF NOT EXISTS epino_contact_inquiries (
           id BIGSERIAL PRIMARY KEY,
+          tracking_code TEXT,
           name TEXT NOT NULL,
           email TEXT NOT NULL,
           company TEXT NOT NULL,
@@ -92,8 +119,31 @@ export async function ensureSchemaAndSeed(forceReseed = false) {
           budget TEXT,
           description TEXT NOT NULL,
           status TEXT NOT NULL DEFAULT 'new',
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          project_stage TEXT NOT NULL DEFAULT 'Inquiry Received',
+          progress_percent INTEGER NOT NULL DEFAULT 10,
+          admin_notes TEXT,
+          estimated_delivery TEXT,
+          live_preview_url TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+      `);
+
+      await db.query(`
+        ALTER TABLE epino_contact_inquiries
+          ADD COLUMN IF NOT EXISTS tracking_code TEXT,
+          ADD COLUMN IF NOT EXISTS project_stage TEXT NOT NULL DEFAULT 'Inquiry Received',
+          ADD COLUMN IF NOT EXISTS progress_percent INTEGER NOT NULL DEFAULT 10,
+          ADD COLUMN IF NOT EXISTS admin_notes TEXT,
+          ADD COLUMN IF NOT EXISTS estimated_delivery TEXT,
+          ADD COLUMN IF NOT EXISTS live_preview_url TEXT,
+          ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      `);
+
+      await db.query(`
+        UPDATE epino_contact_inquiries
+        SET tracking_code = 'EPINO-' || id
+        WHERE tracking_code IS NULL OR tracking_code = '';
       `);
 
       const { rows } = await db.query('SELECT COUNT(*)::int AS count FROM epino_projects');

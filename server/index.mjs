@@ -7,6 +7,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureSchemaAndSeed, getPool, mapRowToProject } from './db.mjs';
 import { processContactInquiry } from './contactService.mjs';
+import {
+  createInquiryFromAdmin,
+  deleteInquiryFromAdmin,
+  listAllInquiries,
+  trackProjectsByEmail,
+  updateInquiryFromAdmin,
+} from './inquiryService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -249,43 +256,57 @@ app.post('/api/contact', async (req, res) => {
   }
 });
 
+app.get('/api/track', async (req, res) => {
+  try {
+    const result = await trackProjectsByEmail(req.query?.email);
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to track project' });
+  }
+});
+
 app.get('/api/inquiries', requireAdmin, async (_req, res) => {
   try {
-    await ensureSchemaAndSeed();
-    const db = getPool();
-    const { rows } = await db.query(
-      'SELECT * FROM epino_contact_inquiries ORDER BY created_at DESC'
-    );
-    res.json({ inquiries: rows });
+    const result = await listAllInquiries();
+    res.status(result.status).json(result.body);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch inquiries' });
   }
 });
 
+app.post('/api/inquiries', requireAdmin, async (req, res) => {
+  try {
+    const result = await createInquiryFromAdmin(req.body);
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create tracked project' });
+  }
+});
+
 const handlePatchInquiry = async (req, res) => {
   try {
-    await ensureSchemaAndSeed();
-    const db = getPool();
     const id = req.params.id || req.query?.id || req.body?.id;
-    const status = String(req.body?.status || '').trim();
-    if (!id || !['new', 'reviewed', 'responded'].includes(status)) {
-      return res.status(400).json({ error: 'Invalid status value.' });
-    }
-    const { rows } = await db.query(
-      'UPDATE epino_contact_inquiries SET status = $2 WHERE id = $1 RETURNING *',
-      [id, status]
-    );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Inquiry not found.' });
-    }
-    res.json({ inquiry: rows[0] });
+    const result = await updateInquiryFromAdmin(id, req.body);
+    res.status(result.status).json(result.body);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update inquiry' });
   }
 };
 
+const handleDeleteInquiry = async (req, res) => {
+  try {
+    const id = req.params.id || req.query?.id || req.body?.id;
+    const result = await deleteInquiryFromAdmin(id);
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete inquiry' });
+  }
+};
+
 app.patch('/api/inquiries', requireAdmin, handlePatchInquiry);
 app.patch('/api/inquiries/:id', requireAdmin, handlePatchInquiry);
+app.delete('/api/inquiries', requireAdmin, handleDeleteInquiry);
+app.delete('/api/inquiries/:id', requireAdmin, handleDeleteInquiry);
 
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));

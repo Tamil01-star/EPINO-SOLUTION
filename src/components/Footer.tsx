@@ -30,6 +30,7 @@ export const Footer: React.FC = () => {
                 { label: 'Services', to: '/services' },
                 { label: 'Projects', to: '/projects' },
                 { label: 'Technologies', to: '/technologies' },
+                { label: 'Track Project', to: '/track' },
                 { label: 'Contact', to: '/contact' },
               ].map((link) => (
                 <li key={link.to}>

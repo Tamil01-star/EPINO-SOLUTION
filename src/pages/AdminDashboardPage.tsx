@@ -18,7 +18,14 @@ import {
   X,
 } from 'lucide-react';
 import { useProjectStore } from '../context/ProjectStoreContext';
-import { ProjectCategory, ProjectItem, ProjectStatus } from '../types/project';
+import {
+  InquiryStatus,
+  PROJECT_STAGES,
+  ProjectCategory,
+  ProjectItem,
+  ProjectStatus,
+  TrackedInquiry,
+} from '../types/project';
 import {
   getAdminSessionToken,
   hasInitializedPasscode,
@@ -42,17 +49,45 @@ const STATUSES: ProjectStatus[] = [
   'Screenshot Pending',
 ];
 
-interface InquiryRow {
-  id: number;
+interface InquiryDraft {
   name: string;
   email: string;
   company: string;
-  project_type: string;
-  budget: string | null;
+  projectType: string;
+  budget: string;
   description: string;
-  status: 'new' | 'reviewed' | 'responded';
-  created_at: string;
+  status: InquiryStatus;
+  projectStage: string;
+  progressPercent: number;
+  adminNotes: string;
+  estimatedDelivery: string;
+  livePreviewUrl: string;
 }
+
+const EMPTY_INQUIRY_DRAFT: InquiryDraft = {
+  name: '',
+  email: '',
+  company: '',
+  projectType: 'Web Application Development',
+  budget: '',
+  description: '',
+  status: 'in_progress',
+  projectStage: 'Requirement Review',
+  progressPercent: 25,
+  adminNotes: '',
+  estimatedDelivery: '',
+  livePreviewUrl: '',
+};
+
+const STAGE_DEFAULT_PROGRESS: Record<string, number> = {
+  'Inquiry Received': 10,
+  'Requirement Review': 25,
+  'UI/UX Design': 45,
+  Development: 65,
+  'Testing & QA': 85,
+  'Live Deployed': 95,
+  Completed: 100,
+};
 
 interface EditorDraft {
   id: string;
@@ -105,8 +140,12 @@ export const AdminDashboardPage: React.FC = () => {
   const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState<'projects' | 'inquiries'>('projects');
-  const [inquiries, setInquiries] = useState<InquiryRow[]>([]);
+  const [inquiries, setInquiries] = useState<TrackedInquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
+  const [inquiryEditorOpen, setInquiryEditorOpen] = useState(false);
+  const [editingInquiryId, setEditingInquiryId] = useState<number | null>(null);
+  const [inquiryDraft, setInquiryDraft] = useState<InquiryDraft>(EMPTY_INQUIRY_DRAFT);
+  const [inquiryFormError, setInquiryFormError] = useState('');
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -123,7 +162,7 @@ export const AdminDashboardPage: React.FC = () => {
         headers: { 'x-admin-token': token },
       });
       if (res.ok) {
-        const data = (await res.json()) as { inquiries?: InquiryRow[] };
+        const data = (await res.json()) as { inquiries?: TrackedInquiry[] };
         setInquiries(Array.isArray(data.inquiries) ? data.inquiries : []);
       }
     } catch {
@@ -139,15 +178,12 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [authed, loadInquiries]);
 
-  const handleInquiryStatusChange = async (
-    id: number,
-    status: 'new' | 'reviewed' | 'responded'
-  ) => {
+  const handleInquiryStatusChange = async (id: number, status: InquiryStatus) => {
     const token = getAdminSessionToken();
     if (!token) return;
     setInquiries((prev) => prev.map((inq) => (inq.id === id ? { ...inq, status } : inq)));
     try {
-      await fetch(`/api/inquiries?id=${id}`, {
+      const res = await fetch(`/api/inquiries?id=${id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -155,8 +191,134 @@ export const AdminDashboardPage: React.FC = () => {
         },
         body: JSON.stringify({ id, status }),
       });
+      if (res.ok) {
+        const data = (await res.json()) as { inquiry?: TrackedInquiry };
+        if (data.inquiry) {
+          setInquiries((prev) => prev.map((inq) => (inq.id === id ? data.inquiry! : inq)));
+        }
+      }
     } catch {
       // Keep UI updated cleanly
+    }
+  };
+
+  const openCreateInquiryModal = () => {
+    setEditingInquiryId(null);
+    setInquiryDraft(EMPTY_INQUIRY_DRAFT);
+    setInquiryFormError('');
+    setInquiryEditorOpen(true);
+  };
+
+  const openEditInquiryModal = (inq: TrackedInquiry) => {
+    setEditingInquiryId(inq.id);
+    setInquiryDraft({
+      name: inq.name,
+      email: inq.email,
+      company: inq.company,
+      projectType: inq.projectType,
+      budget: inq.budget || '',
+      description: inq.description,
+      status: inq.status,
+      projectStage: inq.projectStage,
+      progressPercent: inq.progressPercent,
+      adminNotes: inq.adminNotes || '',
+      estimatedDelivery: inq.estimatedDelivery || '',
+      livePreviewUrl: inq.livePreviewUrl || '',
+    });
+    setInquiryFormError('');
+    setInquiryEditorOpen(true);
+  };
+
+  const handleSaveInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInquiryFormError('');
+    const token = getAdminSessionToken();
+    if (!token) return;
+
+    if (inquiryDraft.name.trim().length < 2) {
+      setInquiryFormError('Customer name is required.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inquiryDraft.email.trim())) {
+      setInquiryFormError('Valid customer email is required for project tracking.');
+      return;
+    }
+    if (inquiryDraft.company.trim().length < 2) {
+      setInquiryFormError('Company / Organization is required.');
+      return;
+    }
+    if (inquiryDraft.description.trim().length < 10) {
+      setInquiryFormError('Project description must be at least 10 characters.');
+      return;
+    }
+
+    const bodyPayload = {
+      id: editingInquiryId,
+      name: inquiryDraft.name.trim(),
+      email: inquiryDraft.email.trim(),
+      company: inquiryDraft.company.trim(),
+      projectType: inquiryDraft.projectType.trim(),
+      budget: inquiryDraft.budget.trim() || null,
+      description: inquiryDraft.description.trim(),
+      status: inquiryDraft.status,
+      projectStage: inquiryDraft.projectStage,
+      progressPercent: Number(inquiryDraft.progressPercent),
+      adminNotes: inquiryDraft.adminNotes.trim(),
+      estimatedDelivery: inquiryDraft.estimatedDelivery.trim(),
+      livePreviewUrl: inquiryDraft.livePreviewUrl.trim(),
+    };
+
+    try {
+      const res = await fetch(
+        editingInquiryId ? `/api/inquiries?id=${editingInquiryId}` : '/api/inquiries',
+        {
+          method: editingInquiryId ? 'PATCH' : 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': token,
+          },
+          body: JSON.stringify(bodyPayload),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        inquiry?: TrackedInquiry;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.inquiry) {
+        setInquiryFormError(data?.error || 'Failed to save client project tracking record.');
+        return;
+      }
+
+      if (editingInquiryId) {
+        setInquiries((prev) =>
+          prev.map((inq) => (inq.id === editingInquiryId ? data.inquiry! : inq))
+        );
+        setBannerMessage(`Updated tracking for ${data.inquiry.trackingCode} (${data.inquiry.email}).`);
+      } else {
+        setInquiries((prev) => [data.inquiry!, ...prev]);
+        setBannerMessage(
+          `Created tracked project ${data.inquiry.trackingCode} for ${data.inquiry.email}.`
+        );
+      }
+      setInquiryEditorOpen(false);
+    } catch {
+      setInquiryFormError('Network error while saving to database.');
+    }
+  };
+
+  const handleDeleteInquiry = async (inq: TrackedInquiry) => {
+    const token = getAdminSessionToken();
+    if (!token) return;
+    setInquiries((prev) => prev.filter((item) => item.id !== inq.id));
+    try {
+      await fetch(`/api/inquiries?id=${inq.id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-token': token },
+      });
+      setBannerMessage(`Deleted inquiry ${inq.trackingCode}.`);
+    } catch {
+      // Ignore network errors
     }
   };
 
@@ -422,14 +584,24 @@ export const AdminDashboardPage: React.FC = () => {
               </>
             )}
             {activeTab === 'inquiries' && (
-              <button
-                type="button"
-                onClick={() => void loadInquiries()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${inquiriesLoading ? 'animate-spin' : ''}`} />
-                Refresh Inquiries
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={openCreateInquiryModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457D6] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Client Project
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void loadInquiries()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${inquiriesLoading ? 'animate-spin' : ''}`} />
+                  Refresh Tracking
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -469,7 +641,7 @@ export const AdminDashboardPage: React.FC = () => {
             }`}
           >
             <Inbox className="h-4 w-4" />
-            Contact Inquiries ({inquiries.length})
+            Client Tracking & Inquiries ({inquiries.length})
           </button>
         </div>
 
@@ -635,34 +807,93 @@ export const AdminDashboardPage: React.FC = () => {
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-[#17233D] px-2 py-0.5 font-['JetBrains_Mono'] text-xs font-semibold text-white">
+                          {inq.trackingCode}
+                        </span>
                         <h3 className="text-base font-bold text-[#17233D]">{inq.name}</h3>
                         <span className="text-xs text-[#64748B]">• {inq.company}</span>
                         <span className="rounded-md bg-[#EEF4FF] px-2 py-0.5 text-xs font-semibold text-[#2457D6]">
-                          {inq.project_type}
+                          {inq.projectType}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#64748B]">
-                        {inq.email} {inq.budget ? `• Budget: ${inq.budget}` : ''} •{' '}
-                        {new Date(inq.created_at).toLocaleString()}
+                      <p className="mt-1.5 text-xs text-[#64748B]">
+                        <span className="font-semibold text-[#17233D]">{inq.email}</span>{' '}
+                        {inq.budget ? `• Budget: ${inq.budget}` : ''} •{' '}
+                        {new Date(inq.createdAt).toLocaleString()}
                       </p>
                     </div>
 
-                    <select
-                      value={inq.status}
-                      onChange={(e) =>
-                        void handleInquiryStatusChange(
-                          inq.id,
-                          e.target.value as 'new' | 'reviewed' | 'responded'
-                        )
-                      }
-                      aria-label={`Status for inquiry from ${inq.name}`}
-                      className="rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#17233D] focus:border-[#2457D6] focus:outline-none"
-                    >
-                      <option value="new">New</option>
-                      <option value="reviewed">Reviewed</option>
-                      <option value="responded">Responded</option>
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={inq.status}
+                        onChange={(e) =>
+                          void handleInquiryStatusChange(inq.id, e.target.value as InquiryStatus)
+                        }
+                        aria-label={`Status for inquiry from ${inq.name}`}
+                        className="rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#17233D] focus:border-[#2457D6] focus:outline-none"
+                      >
+                        <option value="new">New</option>
+                        <option value="reviewed">Reviewed</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="testing">Testing & QA</option>
+                        <option value="responded">Responded</option>
+                        <option value="completed">Completed</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditInquiryModal(inq)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457D6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Update Progress
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteInquiry(inq)}
+                        className="rounded-lg border border-[#E5EAF2] p-1.5 text-[#64748B] hover:border-[#DC2626]/40 hover:text-[#DC2626]"
+                        aria-label={`Delete inquiry ${inq.trackingCode}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3">
+                      <p className="text-[11px] font-semibold text-[#64748B] uppercase">Stage</p>
+                      <p className="mt-0.5 text-xs font-bold text-[#17233D]">{inq.projectStage}</p>
+                    </div>
+                    <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3">
+                      <div className="flex items-center justify-between text-[11px] font-semibold">
+                        <span className="text-[#64748B] uppercase">Progress</span>
+                        <span className="text-[#2457D6]">{inq.progressPercent}%</span>
+                      </div>
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E5EAF2]">
+                        <div
+                          className="h-full rounded-full bg-[#2457D6]"
+                          style={{ width: `${inq.progressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3">
+                      <p className="text-[11px] font-semibold text-[#64748B] uppercase">
+                        Estimated Delivery
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold text-[#17233D]">
+                        {inq.estimatedDelivery || 'Not set'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {inq.adminNotes && (
+                    <div className="mt-3 rounded-xl border border-[#BFD3FA] bg-[#EEF4FF] px-3.5 py-2.5 text-xs text-[#17233D]">
+                      <span className="font-bold text-[#2457D6]">Client Update Note:</span>{' '}
+                      {inq.adminNotes}
+                    </div>
+                  )}
+
                   <p className="mt-3 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3.5 text-sm leading-relaxed text-[#17233D]">
                     {inq.description}
                   </p>
@@ -876,6 +1107,237 @@ export const AdminDashboardPage: React.FC = () => {
                   className="rounded-lg bg-[#2457D6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1D48B8]"
                 >
                   {editingId ? 'Save Changes' : 'Create Project'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Client Tracking / Inquiry Editor Modal */}
+      {inquiryEditorOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#17233D]/45 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E5EAF2] pb-4">
+              <h2 className="text-xl font-bold text-[#17233D]">
+                {editingInquiryId ? 'Update Client Project & Tracking' : 'Add Tracked Client Project'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setInquiryEditorOpen(false)}
+                className="rounded-lg border border-[#E5EAF2] p-2 text-[#64748B] hover:text-[#17233D]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveInquiry} className="mt-5 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Customer Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={inquiryDraft.name}
+                    onChange={(e) => setInquiryDraft({ ...inquiryDraft, name: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Registered Email ID *
+                  </label>
+                  <input
+                    type="email"
+                    value={inquiryDraft.email}
+                    onChange={(e) => setInquiryDraft({ ...inquiryDraft, email: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Company / Organization *
+                  </label>
+                  <input
+                    type="text"
+                    value={inquiryDraft.company}
+                    onChange={(e) =>
+                      setInquiryDraft({ ...inquiryDraft, company: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Project Type *
+                  </label>
+                  <input
+                    type="text"
+                    value={inquiryDraft.projectType}
+                    onChange={(e) =>
+                      setInquiryDraft({ ...inquiryDraft, projectType: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">Status</label>
+                  <select
+                    value={inquiryDraft.status}
+                    onChange={(e) =>
+                      setInquiryDraft({
+                        ...inquiryDraft,
+                        status: e.target.value as InquiryStatus,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  >
+                    <option value="new">New</option>
+                    <option value="reviewed">Under Review</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="testing">Testing & QA</option>
+                    <option value="responded">Responded</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Project Milestone Stage
+                  </label>
+                  <select
+                    value={inquiryDraft.projectStage}
+                    onChange={(e) => {
+                      const stage = e.target.value;
+                      setInquiryDraft({
+                        ...inquiryDraft,
+                        projectStage: stage,
+                        progressPercent:
+                          STAGE_DEFAULT_PROGRESS[stage] ?? inquiryDraft.progressPercent,
+                      });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  >
+                    {PROJECT_STAGES.map((stage) => (
+                      <option key={stage} value={stage}>
+                        {stage}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#17233D]">
+                    Completion Progress
+                  </label>
+                  <span className="font-['JetBrains_Mono'] text-xs font-bold text-[#2457D6]">
+                    {inquiryDraft.progressPercent}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={inquiryDraft.progressPercent}
+                  onChange={(e) =>
+                    setInquiryDraft({
+                      ...inquiryDraft,
+                      progressPercent: Number(e.target.value),
+                    })
+                  }
+                  className="mt-2 w-full accent-[#2457D6]"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Estimated Delivery / Timeline
+                  </label>
+                  <input
+                    type="text"
+                    value={inquiryDraft.estimatedDelivery}
+                    onChange={(e) =>
+                      setInquiryDraft({ ...inquiryDraft, estimatedDelivery: e.target.value })
+                    }
+                    placeholder="e.g., Dec 28, 2026"
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Live / Staging Preview URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={inquiryDraft.livePreviewUrl}
+                    onChange={(e) =>
+                      setInquiryDraft({ ...inquiryDraft, livePreviewUrl: e.target.value })
+                    }
+                    placeholder="https://..."
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Client-Visible Progress Update Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={inquiryDraft.adminNotes}
+                  onChange={(e) =>
+                    setInquiryDraft({ ...inquiryDraft, adminNotes: e.target.value })
+                  }
+                  placeholder="Share milestone updates visible to the customer on /track..."
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Project Description *
+                </label>
+                <textarea
+                  rows={3}
+                  value={inquiryDraft.description}
+                  onChange={(e) =>
+                    setInquiryDraft({ ...inquiryDraft, description: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {inquiryFormError && (
+                <p className="text-xs font-medium text-[#DC2626]">{inquiryFormError}</p>
+              )}
+
+              <div className="flex justify-end gap-3 border-t border-[#E5EAF2] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setInquiryEditorOpen(false)}
+                  className="rounded-lg border border-[#E5EAF2] px-4 py-2 text-xs font-semibold text-[#64748B]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#2457D6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+                >
+                  {editingInquiryId ? 'Save Tracking Update' : 'Create Tracked Project'}
                 </button>
               </div>
             </form>

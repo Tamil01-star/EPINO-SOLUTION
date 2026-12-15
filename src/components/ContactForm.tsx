@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Github, Send } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, ArrowRight, CheckCircle2, Github, Send } from 'lucide-react';
 import { COMPANY_INFO } from '../data/company';
 
 interface FormState {
@@ -47,6 +48,8 @@ export const ContactForm: React.FC = () => {
   const [submitStatus, setSubmitStatus] = useState<{
     type: 'success' | 'error' | 'not-configured';
     message: string;
+    trackingCode?: string;
+    trackedEmail?: string;
   } | null>(null);
 
   const formEndpoint = (import.meta.env.VITE_CONTACT_FORM_ENDPOINT || '/api/contact').trim();
@@ -116,21 +119,29 @@ export const ContactForm: React.FC = () => {
       }
 
       const payload = (await response.json().catch(() => null)) as {
+        trackingCode?: string;
         emailSent?: boolean;
         emailError?: string | null;
       } | null;
 
+      const submittedEmail = form.email.trim();
+      const trackingCode = payload?.trackingCode;
+
       if (payload && payload.emailSent === false) {
         setSubmitStatus({
           type: 'success',
+          trackingCode,
+          trackedEmail: submittedEmail,
           message:
-            'Your project inquiry has been saved to our database. Email notification is pending relay verification, and our team can review your submission directly in the EPINO dashboard.',
+            'Your project inquiry has been saved to our database. You can track live progress anytime using your registered email.',
         });
       } else {
         setSubmitStatus({
           type: 'success',
+          trackingCode,
+          trackedEmail: submittedEmail,
           message:
-            'Your project inquiry has been delivered successfully. Our team will review your requirements and respond shortly.',
+            'Your project inquiry has been delivered successfully. Track live progress anytime using your registered email.',
         });
       }
       setForm(INITIAL_FORM);
@@ -269,7 +280,23 @@ export const ContactForm: React.FC = () => {
           ) : (
             <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
           )}
-          <p className="leading-relaxed">{submitStatus.message}</p>
+          <div className="flex-1">
+            <p className="leading-relaxed">{submitStatus.message}</p>
+            {submitStatus.trackingCode && submitStatus.trackedEmail && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                <span className="rounded-md bg-[#17233D] px-2.5 py-1 font-['JetBrains_Mono'] text-xs font-semibold text-white">
+                  ID: {submitStatus.trackingCode}
+                </span>
+                <Link
+                  to={`/track?email=${encodeURIComponent(submitStatus.trackedEmail)}`}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#2457D6] hover:underline"
+                >
+                  Track Project Status
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
