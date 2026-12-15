@@ -1,0 +1,707 @@
+import React, { useState } from 'react';
+import {
+  CheckCircle2,
+  Edit3,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useProjectStore } from '../context/ProjectStoreContext';
+import { ProjectCategory, ProjectItem, ProjectStatus } from '../types/project';
+import {
+  hasInitializedPasscode,
+  isAdminAuthenticated,
+  logoutAdmin,
+  setupLocalAdminPasscode,
+  verifyAdminPasscode,
+} from '../utils/adminAuth';
+
+const CATEGORIES: ProjectCategory[] = [
+  'Web Applications',
+  'AI Applications',
+  'Educational Platforms',
+  'Engineering Projects',
+  'Utility Applications',
+];
+
+const STATUSES: ProjectStatus[] = [
+  'Live Deployed',
+  'Source Code Available',
+  'Screenshot Pending',
+];
+
+interface EditorDraft {
+  id: string;
+  repoName: string;
+  title: string;
+  shortDescription: string;
+  fullDescription: string;
+  category: ProjectCategory;
+  status: ProjectStatus;
+  technologiesText: string;
+  githubUrl: string;
+  liveUrl: string;
+  previewImage: string;
+  featuresText: string;
+  featured: boolean;
+  visible: boolean;
+}
+
+const EMPTY_DRAFT: EditorDraft = {
+  id: '',
+  repoName: '',
+  title: '',
+  shortDescription: '',
+  fullDescription: '',
+  category: 'Web Applications',
+  status: 'Live Deployed',
+  technologiesText: 'React, TypeScript, Tailwind CSS',
+  githubUrl: 'https://github.com/Tamil01-star',
+  liveUrl: '',
+  previewImage: '/projects/placeholders/engineering-library-placeholder.svg',
+  featuresText: '',
+  featured: false,
+  visible: true,
+};
+
+export const AdminDashboardPage: React.FC = () => {
+  const {
+    projects,
+    addProject,
+    updateProject,
+    deleteProject,
+    resetProjectsToVerified,
+  } = useProjectStore();
+
+  const [authed, setAuthed] = useState<boolean>(() => isAdminAuthenticated());
+  const [initialized, setInitialized] = useState<boolean>(() => hasInitializedPasscode());
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [confirmInput, setConfirmInput] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<EditorDraft>(EMPTY_DRAFT);
+  const [formError, setFormError] = useState('');
+  const [bannerMessage, setBannerMessage] = useState('');
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+
+    if (!initialized) {
+      if (passcodeInput.trim().length < 6) {
+        setAuthError('Create an administrator passcode of at least 6 characters.');
+        return;
+      }
+      if (passcodeInput !== confirmInput) {
+        setAuthError('Passcodes do not match.');
+        return;
+      }
+      await setupLocalAdminPasscode(passcodeInput);
+      setInitialized(true);
+      setAuthed(true);
+      setPasscodeInput('');
+      setConfirmInput('');
+      return;
+    }
+
+    const ok = await verifyAdminPasscode(passcodeInput);
+    if (!ok) {
+      setAuthError('Invalid administrator passcode.');
+      return;
+    }
+    setAuthed(true);
+    setPasscodeInput('');
+  };
+
+  const handleLogout = () => {
+    logoutAdmin();
+    setAuthed(false);
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setDraft(EMPTY_DRAFT);
+    setFormError('');
+    setEditorOpen(true);
+  };
+
+  const openEditModal = (project: ProjectItem) => {
+    setEditingId(project.id);
+    setDraft({
+      id: project.id,
+      repoName: project.repoName,
+      title: project.title,
+      shortDescription: project.shortDescription,
+      fullDescription: project.fullDescription,
+      category: project.category,
+      status: project.status,
+      technologiesText: project.technologies.join(', '),
+      githubUrl: project.githubUrl,
+      liveUrl: project.liveUrl || '',
+      previewImage: project.previewImage,
+      featuresText: project.features.join('\n'),
+      featured: project.featured,
+      visible: project.visible,
+    });
+    setFormError('');
+    setEditorOpen(true);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setFormError('Uploaded preview image must be under 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setDraft((prev) => ({ ...prev, previewImage: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveProject = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (draft.title.trim().length < 2) {
+      setFormError('Project title is required.');
+      return;
+    }
+    if (draft.shortDescription.trim().length < 10) {
+      setFormError('Short description must be at least 10 characters.');
+      return;
+    }
+    if (!draft.githubUrl.trim().startsWith('http')) {
+      setFormError('Enter a valid GitHub repository URL.');
+      return;
+    }
+
+    const technologies = draft.technologiesText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const features = draft.featuresText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const liveUrlTrimmed = draft.liveUrl.trim();
+    const payload: ProjectItem = {
+      id: editingId || `epino-${Date.now()}`,
+      repoName: draft.repoName.trim() || draft.title.trim().toLowerCase().replace(/\s+/g, '-'),
+      title: draft.title.trim(),
+      shortDescription: draft.shortDescription.trim(),
+      fullDescription: draft.fullDescription.trim() || draft.shortDescription.trim(),
+      category: draft.category,
+      status: liveUrlTrimmed ? draft.status : 'Source Code Available',
+      technologies: technologies.length > 0 ? technologies : ['React'],
+      githubUrl: draft.githubUrl.trim(),
+      liveUrl: liveUrlTrimmed || null,
+      previewImage:
+        draft.previewImage.trim() || '/projects/placeholders/engineering-library-placeholder.svg',
+      hasRealScreenshot: !draft.previewImage.includes('placeholder'),
+      features: features.length > 0 ? features : [draft.shortDescription.trim()],
+      featured: draft.featured,
+      visible: draft.visible,
+      sourceType: editingId ? 'verified-portfolio' : 'admin-added',
+    };
+
+    if (editingId) {
+      updateProject(editingId, payload);
+      setBannerMessage(`Updated "${payload.title}" successfully.`);
+    } else {
+      addProject(payload);
+      setBannerMessage(`Added "${payload.title}" to the EPINO catalog.`);
+    }
+    setEditorOpen(false);
+  };
+
+  if (!authed) {
+    return (
+      <section className="bg-[#F5F7FB] py-20 sm:py-28">
+        <div className="mx-auto max-w-md px-4">
+          <div className="rounded-2xl border border-[#E5EAF2] bg-white p-7 shadow-sm sm:p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#2457D6]">
+              <Lock className="h-6 w-6" />
+            </div>
+
+            <h1 className="mt-4 text-2xl font-bold text-[#17233D]">
+              EPINO Internal Project Console
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+              {initialized
+                ? 'Administrator authentication is required to add, edit, or manage EPINO portfolio projects.'
+                : 'Initialize a local SHA-256 administrator passcode (or set VITE_ADMIN_PASSCODE_HASH in .env) to lock this management console.'}
+            </p>
+
+            <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4">
+              <div>
+                <label
+                  htmlFor="admin-passcode"
+                  className="block text-xs font-semibold text-[#17233D]"
+                >
+                  {initialized ? 'Administrator Passcode' : 'Create Administrator Passcode'}
+                </label>
+                <input
+                  id="admin-passcode"
+                  type="password"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder="Enter passcode"
+                  autoComplete="current-password"
+                  className="mt-1.5 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3.5 py-2.5 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {!initialized && (
+                <div>
+                  <label
+                    htmlFor="admin-passcode-confirm"
+                    className="block text-xs font-semibold text-[#17233D]"
+                  >
+                    Confirm Passcode
+                  </label>
+                  <input
+                    id="admin-passcode-confirm"
+                    type="password"
+                    value={confirmInput}
+                    onChange={(e) => setConfirmInput(e.target.value)}
+                    placeholder="Re-enter passcode"
+                    className="mt-1.5 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3.5 py-2.5 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {authError && <p className="text-xs font-medium text-[#DC2626]">{authError}</p>}
+
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-[#2457D6] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1D48B8]"
+              >
+                {initialized ? 'Sign In to Dashboard' : 'Initialize & Sign In'}
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="bg-[#F5F7FB] py-12 sm:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-xs sm:flex-row sm:items-center">
+          <div>
+            <span className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
+              Authenticated Administrator Console
+            </span>
+            <h1 className="mt-1 text-2xl font-bold text-[#17233D]">
+              EPINO Project Management Dashboard
+            </h1>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Total: {projects.length} projects • Visible: {projects.filter((p) => p.visible).length} •
+              Featured: {projects.filter((p) => p.featured).length}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457D6] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+            >
+              <Plus className="h-4 w-4" />
+              Add Project
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetProjectsToVerified();
+                setBannerMessage('Restored catalog to verified baseline.');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Baseline
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#64748B] hover:text-[#DC2626]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        {bannerMessage && (
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-[#16A36A]/30 bg-[#ECFDF5] px-4 py-3 text-sm text-[#14532D]">
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#16A36A]" />
+              {bannerMessage}
+            </span>
+            <button
+              type="button"
+              onClick={() => setBannerMessage('')}
+              className="text-xs font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Projects Table */}
+        <div className="mt-6 overflow-hidden rounded-2xl border border-[#E5EAF2] bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E5EAF2] bg-[#F5F7FB] text-xs font-bold tracking-wider text-[#64748B] uppercase">
+                <tr>
+                  <th className="px-5 py-3.5">Project</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">Links</th>
+                  <th className="px-4 py-3.5 text-center">Featured</th>
+                  <th className="px-4 py-3.5 text-center">Visibility</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5EAF2]">
+                {projects.map((proj) => (
+                  <tr key={proj.id} className="hover:bg-[#F9FBFF]">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={proj.previewImage}
+                          alt={proj.title}
+                          className="h-11 w-18 shrink-0 rounded-lg border border-[#E5EAF2] object-cover"
+                        />
+                        <div>
+                          <p className="font-semibold text-[#17233D]">{proj.title}</p>
+                          <p className="font-['JetBrains_Mono'] text-[11px] text-[#64748B]">
+                            {proj.repoName}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="rounded-md bg-[#EEF4FF] px-2.5 py-1 text-xs font-semibold text-[#2457D6]">
+                        {proj.category}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 text-xs">
+                      <div className="flex flex-col gap-1">
+                        <a
+                          href={proj.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[#17233D] hover:text-[#2457D6]"
+                        >
+                          GitHub Repo ↗
+                        </a>
+                        {proj.liveUrl ? (
+                          <a
+                            href={proj.liveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[#16A36A] hover:underline"
+                          >
+                            Live URL ↗
+                          </a>
+                        ) : (
+                          <span className="text-[#64748B]">Source Only</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => updateProject(proj.id, { featured: !proj.featured })}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                          proj.featured
+                            ? 'bg-[#FEF3C7] text-[#B45309]'
+                            : 'bg-[#F5F7FB] text-[#64748B]'
+                        }`}
+                        title="Toggle featured"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                        {proj.featured ? 'Featured' : 'Standard'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => updateProject(proj.id, { visible: !proj.visible })}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                          proj.visible
+                            ? 'bg-[#ECFDF5] text-[#16A36A]'
+                            : 'bg-[#F5F7FB] text-[#64748B]'
+                        }`}
+                        title="Toggle public visibility"
+                      >
+                        {proj.visible ? (
+                          <>
+                            <Eye className="h-3.5 w-3.5" /> Public
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" /> Hidden
+                          </>
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(proj)}
+                          className="rounded-lg border border-[#E5EAF2] p-2 text-[#17233D] hover:border-[#2457D6]/40 hover:text-[#2457D6]"
+                          aria-label={`Edit ${proj.title}`}
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteProject(proj.id);
+                            setBannerMessage(`Removed "${proj.title}" from catalog.`);
+                          }}
+                          className="rounded-lg border border-[#E5EAF2] p-2 text-[#64748B] hover:border-[#DC2626]/40 hover:text-[#DC2626]"
+                          aria-label={`Delete ${proj.title}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Add / Edit Modal */}
+      {editorOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#17233D]/45 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E5EAF2] pb-4">
+              <h2 className="text-xl font-bold text-[#17233D]">
+                {editingId ? 'Edit Project' : 'Add New Project'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                className="rounded-lg border border-[#E5EAF2] p-2 text-[#64748B] hover:text-[#17233D]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProject} className="mt-5 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Project Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.title}
+                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Repository Name
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.repoName}
+                    onChange={(e) => setDraft({ ...draft, repoName: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">Category</label>
+                  <select
+                    value={draft.category}
+                    onChange={(e) =>
+                      setDraft({ ...draft, category: e.target.value as ProjectCategory })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">Status</label>
+                  <select
+                    value={draft.status}
+                    onChange={(e) =>
+                      setDraft({ ...draft, status: e.target.value as ProjectStatus })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  >
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    GitHub Repository URL *
+                  </label>
+                  <input
+                    type="url"
+                    value={draft.githubUrl}
+                    onChange={(e) => setDraft({ ...draft, githubUrl: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#17233D]">
+                    Live Deployment URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={draft.liveUrl}
+                    onChange={(e) => setDraft({ ...draft, liveUrl: e.target.value })}
+                    placeholder="https://..."
+                    className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Short Description *
+                </label>
+                <textarea
+                  rows={2}
+                  value={draft.shortDescription}
+                  onChange={(e) => setDraft({ ...draft, shortDescription: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Full Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={draft.fullDescription}
+                  onChange={(e) => setDraft({ ...draft, fullDescription: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Technologies (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={draft.technologiesText}
+                  onChange={(e) => setDraft({ ...draft, technologiesText: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#17233D]">
+                  Preview Image (URL or Upload Screenshot)
+                </label>
+                <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    value={draft.previewImage}
+                    onChange={(e) => setDraft({ ...draft, previewImage: e.target.value })}
+                    className="flex-1 rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm text-[#17233D] focus:border-[#2457D6] focus:bg-white focus:outline-none"
+                  />
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]">
+                    <Upload className="h-3.5 w-3.5 text-[#2457D6]" />
+                    Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-6 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#17233D]">
+                  <input
+                    type="checkbox"
+                    checked={draft.visible}
+                    onChange={(e) => setDraft({ ...draft, visible: e.target.checked })}
+                    className="h-4 w-4 accent-[#2457D6]"
+                  />
+                  Visible on Public Website
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#17233D]">
+                  <input
+                    type="checkbox"
+                    checked={draft.featured}
+                    onChange={(e) => setDraft({ ...draft, featured: e.target.checked })}
+                    className="h-4 w-4 accent-[#2457D6]"
+                  />
+                  Featured on Home Page
+                </label>
+              </div>
+
+              {formError && <p className="text-xs font-medium text-[#DC2626]">{formError}</p>}
+
+              <div className="flex justify-end gap-3 border-t border-[#E5EAF2] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditorOpen(false)}
+                  className="rounded-lg border border-[#E5EAF2] px-4 py-2 text-xs font-semibold text-[#64748B]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#2457D6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+                >
+                  {editingId ? 'Save Changes' : 'Create Project'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

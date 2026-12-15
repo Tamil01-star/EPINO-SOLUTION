@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --epino-bg: #ffffff;
+    --epino-bg-secondary: #f5f7fb;
+    --epino-primary: #2457d6;
+    --epino-secondary: #4779ed;
+    --epino-heading: #17233d;
+    --epino-body: #64748b;
+    --epino-border: #e5eaf2;
+    --epino-success: #16a36a;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #17233d;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #17233d;
+    margin: 0;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #17233d;
+    letter-spacing: -0.02em;
+  }
+
+  code, pre {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.epino-card {
+  background-color: #ffffff;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px -4px rgba(23, 35, 61, 0.05);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.epino-card:hover {
+  transform: translateY(-2px);
+  border-color: #c8d6f0;
+  box-shadow: 0 14px 32px -10px rgba(36, 87, 214, 0.12);
+}
+
+.epino-subtle-grid {
+  background-image:
+    linear-gradient(to right, rgba(229, 234, 242, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 234, 242, 0.55) 1px, transparent 1px);
+  background-size: 40px 40px;
+}

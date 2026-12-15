@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none">
+  <rect width="1200" height="750" fill="#F5F7FB" />
+  <rect x="48" y="48" width="1104" height="654" rx="20" fill="#FFFFFF" stroke="#E5EAF2" stroke-width="2" />
+  <rect x="435" y="185" width="330" height="36" rx="18" fill="#EEF4FF" stroke="#BFD3FA" stroke-width="1.5" />
+  <text x="600" y="209" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="600" fill="#2457D6">ESP32 FIRMWARE • SOURCE CODE AVAILABLE</text>
+  <rect x="548" y="254" width="104" height="104" rx="22" fill="#F5F7FB" stroke="#E5EAF2" stroke-width="2" />
+  <path d="M568 296C586 280 614 280 632 296M579 310C591 299 609 299 621 310M590 324C596 319 604 319 610 324" stroke="#2457D6" stroke-width="4.5" stroke-linecap="round" />
+  <circle cx="600" cy="336" r="4.5" fill="#2457D6" />
+  <text x="600" y="410" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="34" font-weight="700" fill="#17233D">ESP32 Wi-Fi Range Extender</text>
+  <text x="600" y="450" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" fill="#64748B">2.4 GHz NAT Repeater Firmware with NVS Persistence &amp; Embedded Web Portal</text>
+  <rect x="350" y="495" width="500" height="52" rx="12" fill="#F5F7FB" stroke="#E5EAF2" stroke-width="1.5" />
+  <text x="600" y="526" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="500" fill="#475569">Embedded C / ESP-IDF &amp; Arduino-ESP32 firmware — source code verified on GitHub.</text>
+</svg>
