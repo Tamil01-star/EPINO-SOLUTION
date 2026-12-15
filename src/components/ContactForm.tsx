@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CheckCircle2, Github, Send } from 'lucide-react';
-import { COMPANY_INFO } from '../data/company';
+import { AlertCircle, ArrowRight, CheckCircle2, Search, Send } from 'lucide-react';
 
 interface FormState {
   name: string;
@@ -92,7 +91,7 @@ export const ContactForm: React.FC = () => {
       setSubmitStatus({
         type: 'not-configured',
         message:
-          'Inquiry submission endpoint is not connected yet (VITE_CONTACT_FORM_ENDPOINT is unset). EPINO does not simulate fake submissions—please connect a form backend or reach out via our GitHub profile.',
+          'Inquiry submission endpoint is not connected yet (VITE_CONTACT_FORM_ENDPOINT is unset). EPINO does not simulate fake submissions—please connect a form backend or email epinosolutions@gmail.com.',
       });
       return;
     }
@@ -155,7 +154,7 @@ export const ContactForm: React.FC = () => {
         type: 'error',
         message:
           err instanceof Error
-            ? `Unable to submit inquiry (${err.message}). Please try again or contact us through GitHub.`
+            ? `Unable to submit inquiry (${err.message}). Please try again or email epinosolutions@gmail.com.`
             : 'Unable to submit inquiry right now. Please try again later.',
       });
     } finally {
@@ -330,15 +329,13 @@ export const ContactForm: React.FC = () => {
           {submitting ? 'Submitting Inquiry...' : 'Submit Inquiry'}
         </button>
 
-        <a
-          href={COMPANY_INFO.founder.githubUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          to="/track"
           className="inline-flex items-center gap-2 rounded-lg border border-[#E5EAF2] bg-white px-5 py-3 text-sm font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
         >
-          <Github className="h-4 w-4" />
-          GitHub Profile
-        </a>
+          <Search className="h-4 w-4" />
+          Track Existing Project
+        </Link>
       </div>
     </form>
   );

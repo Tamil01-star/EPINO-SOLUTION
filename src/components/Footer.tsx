@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Github, Mail, ArrowUpRight } from 'lucide-react';
+import { Mail, Search } from 'lucide-react';
 import { EpinoLogo } from './EpinoLogo';
 import { COMPANY_INFO } from '../data/company';
 
@@ -58,22 +58,19 @@ export const Footer: React.FC = () => {
                 {COMPANY_INFO.founder.designation}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <a
-                  href={COMPANY_INFO.founder.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
-                >
-                  <Github className="h-3.5 w-3.5" />
-                  GitHub Profile
-                  <ArrowUpRight className="h-3 w-3" />
-                </a>
                 <Link
                   to="/contact"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#EEF4FF] px-3 py-1.5 text-xs font-semibold text-[#2457D6] transition-colors hover:bg-[#DFEAFE]"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   Start a Project
+                </Link>
+                <Link
+                  to="/track"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#17233D] transition-colors hover:border-[#2457D6]/40 hover:text-[#2457D6]"
+                >
+                  <Search className="h-3.5 w-3.5" />
+                  Track Project
                 </Link>
               </div>
             </div>

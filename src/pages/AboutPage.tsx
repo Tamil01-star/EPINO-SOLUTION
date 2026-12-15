@@ -6,7 +6,7 @@ import {
   Building2,
   CheckCircle2,
   Compass,
-  Github,
+  Mail,
   Target,
   UserCheck,
 } from 'lucide-react';
@@ -150,15 +150,13 @@ export const AboutPage: React.FC = () => {
                   </div>
 
                   <div className="mt-6">
-                    <a
-                      href={founder.githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      to="/contact"
                       className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#17233D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2457D6]"
                     >
-                      <Github className="h-4 w-4" />
-                      github.com/{founder.githubUsername}
-                    </a>
+                      <Mail className="h-4 w-4" />
+                      Start a Project
+                    </Link>
                   </div>
                 </div>
               </div>
