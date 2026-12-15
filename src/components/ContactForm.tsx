@@ -123,9 +123,8 @@ export const ContactForm: React.FC = () => {
       if (payload && payload.emailSent === false) {
         setSubmitStatus({
           type: 'success',
-          message: payload.emailError
-            ? `Your inquiry was saved to our database, but automatic email notification could not be dispatched (${payload.emailError}).`
-            : 'Your inquiry was saved to our database successfully.',
+          message:
+            'Your project inquiry has been saved to our database. Email notification is pending relay verification, and our team can review your submission directly in the EPINO dashboard.',
         });
       } else {
         setSubmitStatus({

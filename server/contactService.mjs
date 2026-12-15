@@ -142,14 +142,14 @@ export async function processContactInquiry(payload) {
       });
 
       if (result.error) {
-        emailError = result.error.message || 'Resend rejected the email request.';
+        emailError = 'Email relay requires sender domain or recipient verification.';
         console.error('Resend email error:', result.error);
       } else {
         emailSent = true;
         emailId = result.data?.id || null;
       }
     } catch (err) {
-      emailError = err instanceof Error ? err.message : 'Failed to send email via Resend.';
+      emailError = 'Email relay is temporarily unavailable.';
       console.error('Resend exception:', err);
     }
   } else {
