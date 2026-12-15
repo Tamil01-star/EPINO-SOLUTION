@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { INITIAL_PROJECTS } from '../data/projects';
 import { GitHubRepoSummary, ProjectItem } from '../types/project';
+import { getAdminSessionToken } from '../utils/adminAuth';
 
 const PROJECTS_STORAGE_KEY = 'epino_projects_v1';
 const GITHUB_CACHE_KEY = 'epino_github_repos_cache_v1';
@@ -14,14 +15,15 @@ interface GitHubCachePayload {
 interface ProjectStoreContextValue {
   projects: ProjectItem[];
   visibleProjects: ProjectItem[];
+  dbConnected: boolean;
   githubRepos: GitHubRepoSummary[];
   githubSyncStatus: 'idle' | 'loading' | 'synced' | 'rate-limited' | 'error';
   githubLastSyncedAt: number | null;
   syncGitHub: (force?: boolean) => Promise<void>;
-  addProject: (project: ProjectItem) => void;
-  updateProject: (id: string, updates: Partial<ProjectItem>) => void;
-  deleteProject: (id: string) => void;
-  resetProjectsToVerified: () => void;
+  addProject: (project: ProjectItem) => Promise<void>;
+  updateProject: (id: string, updates: Partial<ProjectItem>) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  resetProjectsToVerified: () => Promise<void>;
 }
 
 const ProjectStoreContext = createContext<ProjectStoreContextValue | undefined>(undefined);
@@ -40,8 +42,16 @@ function loadStoredProjects(): ProjectItem[] {
   return INITIAL_PROJECTS;
 }
 
+function getAuthHeaders(): Record<string, string> {
+  const token = getAdminSessionToken();
+  return token
+    ? { 'Content-Type': 'application/json', 'x-admin-token': token }
+    : { 'Content-Type': 'application/json' };
+}
+
 export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [projects, setProjects] = useState<ProjectItem[]>(() => loadStoredProjects());
+  const [dbConnected, setDbConnected] = useState(false);
   const [githubRepos, setGithubRepos] = useState<GitHubRepoSummary[]>([]);
   const [githubSyncStatus, setGithubSyncStatus] = useState<
     'idle' | 'loading' | 'synced' | 'rate-limited' | 'error'
@@ -55,6 +65,28 @@ export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // Ignore storage quota errors cleanly
     }
   }, [projects]);
+
+  // Load projects from Neon PostgreSQL API on startup
+  useEffect(() => {
+    let active = true;
+    const loadFromDb = async () => {
+      try {
+        const res = await fetch('/api/projects');
+        if (!res.ok) return;
+        const data = (await res.json()) as { projects?: ProjectItem[] };
+        if (active && Array.isArray(data.projects) && data.projects.length > 0) {
+          setProjects(data.projects);
+          setDbConnected(true);
+        }
+      } catch {
+        // Fallback to local verified cache when API server is offline
+      }
+    };
+    void loadFromDb();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const syncGitHub = useCallback(async (force = false) => {
     if (!force) {
@@ -110,7 +142,6 @@ export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // Ignore storage write error
       }
 
-      // Enrich matching verified projects with live pushed_at timestamp
       setProjects((prev) =>
         prev.map((proj) => {
           const match = data.find(
@@ -132,21 +163,79 @@ export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ 
     void syncGitHub(false);
   }, [syncGitHub]);
 
-  const addProject = useCallback((project: ProjectItem) => {
+  const addProject = useCallback(async (project: ProjectItem) => {
     setProjects((prev) => [project, ...prev]);
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(project),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { project?: ProjectItem };
+        if (data.project) {
+          setProjects((prev) => prev.map((p) => (p.id === project.id ? data.project! : p)));
+          setDbConnected(true);
+        }
+      }
+    } catch {
+      // Kept in local state if API unreachable
+    }
   }, []);
 
-  const updateProject = useCallback((id: string, updates: Partial<ProjectItem>) => {
+  const updateProject = useCallback(async (id: string, updates: Partial<ProjectItem>) => {
     setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+    try {
+      const res = await fetch(`/api/projects?id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id, ...updates }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { project?: ProjectItem };
+        if (data.project) {
+          setProjects((prev) => prev.map((p) => (p.id === id ? data.project! : p)));
+          setDbConnected(true);
+        }
+      }
+    } catch {
+      // Kept in local state if API unreachable
+    }
   }, []);
 
-  const deleteProject = useCallback((id: string) => {
+  const deleteProject = useCallback(async (id: string) => {
     setProjects((prev) => prev.filter((p) => p.id !== id));
+    try {
+      const res = await fetch(`/api/projects?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        setDbConnected(true);
+      }
+    } catch {
+      // Kept in local state if API unreachable
+    }
   }, []);
 
-  const resetProjectsToVerified = useCallback(() => {
+  const resetProjectsToVerified = useCallback(async () => {
     setProjects(INITIAL_PROJECTS);
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(INITIAL_PROJECTS));
+    try {
+      const res = await fetch('/api/projects?action=reset', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { projects?: ProjectItem[] };
+        if (Array.isArray(data.projects)) {
+          setProjects(data.projects);
+          setDbConnected(true);
+        }
+      }
+    } catch {
+      // Fallback already applied
+    }
   }, []);
 
   const visibleProjects = projects.filter((p) => p.visible);
@@ -156,6 +245,7 @@ export const ProjectStoreProvider: React.FC<{ children: React.ReactNode }> = ({ 
       value={{
         projects,
         visibleProjects,
+        dbConnected,
         githubRepos,
         githubSyncStatus,
         githubLastSyncedAt,

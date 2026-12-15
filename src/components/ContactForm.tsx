@@ -49,7 +49,7 @@ export const ContactForm: React.FC = () => {
     message: string;
   } | null>(null);
 
-  const formEndpoint = (import.meta.env.VITE_CONTACT_FORM_ENDPOINT || '').trim();
+  const formEndpoint = (import.meta.env.VITE_CONTACT_FORM_ENDPOINT || '/api/contact').trim();
 
   const validate = (): FormErrors => {
     const nextErrors: FormErrors = {};
@@ -111,14 +111,29 @@ export const ContactForm: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error(`Server returned status ${response.status}`);
+        const errPayload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(errPayload?.error || `Server returned status ${response.status}`);
       }
 
-      setSubmitStatus({
-        type: 'success',
-        message:
-          'Your project inquiry has been delivered successfully. Our team will review your requirements and respond shortly.',
-      });
+      const payload = (await response.json().catch(() => null)) as {
+        emailSent?: boolean;
+        emailError?: string | null;
+      } | null;
+
+      if (payload && payload.emailSent === false) {
+        setSubmitStatus({
+          type: 'success',
+          message: payload.emailError
+            ? `Your inquiry was saved to our database, but automatic email notification could not be dispatched (${payload.emailError}).`
+            : 'Your inquiry was saved to our database successfully.',
+        });
+      } else {
+        setSubmitStatus({
+          type: 'success',
+          message:
+            'Your project inquiry has been delivered successfully. Our team will review your requirements and respond shortly.',
+        });
+      }
       setForm(INITIAL_FORM);
       setErrors({});
     } catch (err) {

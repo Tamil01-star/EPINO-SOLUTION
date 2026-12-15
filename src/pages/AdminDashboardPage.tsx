@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Database,
   Edit3,
   Eye,
   EyeOff,
+  Inbox,
+  Layers,
   Lock,
   LogOut,
   Plus,
+  RefreshCw,
   RotateCcw,
   Star,
   Trash2,
@@ -16,6 +20,7 @@ import {
 import { useProjectStore } from '../context/ProjectStoreContext';
 import { ProjectCategory, ProjectItem, ProjectStatus } from '../types/project';
 import {
+  getAdminSessionToken,
   hasInitializedPasscode,
   isAdminAuthenticated,
   logoutAdmin,
@@ -36,6 +41,18 @@ const STATUSES: ProjectStatus[] = [
   'Source Code Available',
   'Screenshot Pending',
 ];
+
+interface InquiryRow {
+  id: number;
+  name: string;
+  email: string;
+  company: string;
+  project_type: string;
+  budget: string | null;
+  description: string;
+  status: 'new' | 'reviewed' | 'responded';
+  created_at: string;
+}
 
 interface EditorDraft {
   id: string;
@@ -74,6 +91,7 @@ const EMPTY_DRAFT: EditorDraft = {
 export const AdminDashboardPage: React.FC = () => {
   const {
     projects,
+    dbConnected,
     addProject,
     updateProject,
     deleteProject,
@@ -86,11 +104,61 @@ export const AdminDashboardPage: React.FC = () => {
   const [confirmInput, setConfirmInput] = useState('');
   const [authError, setAuthError] = useState('');
 
+  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries'>('projects');
+  const [inquiries, setInquiries] = useState<InquiryRow[]>([]);
+  const [inquiriesLoading, setInquiriesLoading] = useState(false);
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditorDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState('');
   const [bannerMessage, setBannerMessage] = useState('');
+
+  const loadInquiries = useCallback(async () => {
+    const token = getAdminSessionToken();
+    if (!token) return;
+    setInquiriesLoading(true);
+    try {
+      const res = await fetch('/api/inquiries', {
+        headers: { 'x-admin-token': token },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { inquiries?: InquiryRow[] };
+        setInquiries(Array.isArray(data.inquiries) ? data.inquiries : []);
+      }
+    } catch {
+      // Ignore if offline
+    } finally {
+      setInquiriesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authed) {
+      void loadInquiries();
+    }
+  }, [authed, loadInquiries]);
+
+  const handleInquiryStatusChange = async (
+    id: number,
+    status: 'new' | 'reviewed' | 'responded'
+  ) => {
+    const token = getAdminSessionToken();
+    if (!token) return;
+    setInquiries((prev) => prev.map((inq) => (inq.id === id ? { ...inq, status } : inq)));
+    try {
+      await fetch(`/api/inquiries?id=${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': token,
+        },
+        body: JSON.stringify({ id, status }),
+      });
+    } catch {
+      // Keep UI updated cleanly
+    }
+  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,7 +240,7 @@ export const AdminDashboardPage: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveProject = (e: React.FormEvent) => {
+  const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -220,11 +288,11 @@ export const AdminDashboardPage: React.FC = () => {
     };
 
     if (editingId) {
-      updateProject(editingId, payload);
-      setBannerMessage(`Updated "${payload.title}" successfully.`);
+      await updateProject(editingId, payload);
+      setBannerMessage(`Updated "${payload.title}" in database.`);
     } else {
-      addProject(payload);
-      setBannerMessage(`Added "${payload.title}" to the EPINO catalog.`);
+      await addProject(payload);
+      setBannerMessage(`Added "${payload.title}" to the EPINO database.`);
     }
     setEditorOpen(false);
   };
@@ -243,7 +311,7 @@ export const AdminDashboardPage: React.FC = () => {
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
               {initialized
-                ? 'Administrator authentication is required to add, edit, or manage EPINO portfolio projects.'
+                ? 'Administrator authentication is required to add, edit, or manage EPINO portfolio projects and inquiries.'
                 : 'Initialize a local SHA-256 administrator passcode (or set VITE_ADMIN_PASSCODE_HASH in .env) to lock this management console.'}
             </p>
 
@@ -305,38 +373,64 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-xs sm:flex-row sm:items-center">
           <div>
-            <span className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
-              Authenticated Administrator Console
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold tracking-wider text-[#2457D6] uppercase">
+                Authenticated Administrator Console
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  dbConnected
+                    ? 'bg-[#ECFDF5] text-[#16A36A]'
+                    : 'bg-[#FEF3C7] text-[#B45309]'
+                }`}
+              >
+                <Database className="h-3 w-3" />
+                {dbConnected ? 'Neon PostgreSQL Connected' : 'Local Cache Mode'}
+              </span>
+            </div>
             <h1 className="mt-1 text-2xl font-bold text-[#17233D]">
               EPINO Project Management Dashboard
             </h1>
             <p className="mt-1 text-xs text-[#64748B]">
               Total: {projects.length} projects • Visible: {projects.filter((p) => p.visible).length} •
-              Featured: {projects.filter((p) => p.featured).length}
+              Featured: {projects.filter((p) => p.featured).length} • Inquiries: {inquiries.length}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457D6] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D48B8]"
-            >
-              <Plus className="h-4 w-4" />
-              Add Project
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetProjectsToVerified();
-                setBannerMessage('Restored catalog to verified baseline.');
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Baseline
-            </button>
+            {activeTab === 'projects' && (
+              <>
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457D6] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D48B8]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Project
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void resetProjectsToVerified();
+                    setBannerMessage('Restored catalog to verified baseline in database.');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Baseline
+                </button>
+              </>
+            )}
+            {activeTab === 'inquiries' && (
+              <button
+                type="button"
+                onClick={() => void loadInquiries()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#17233D] hover:bg-[#F5F7FB]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${inquiriesLoading ? 'animate-spin' : ''}`} />
+                Refresh Inquiries
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -346,6 +440,37 @@ export const AdminDashboardPage: React.FC = () => {
               Sign Out
             </button>
           </div>
+        </div>
+
+        {/* Section Tabs */}
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('projects')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === 'projects'
+                ? 'bg-[#2457D6] text-white shadow-xs'
+                : 'border border-[#E5EAF2] bg-white text-[#64748B] hover:text-[#17233D]'
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            Projects Catalog ({projects.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('inquiries');
+              void loadInquiries();
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === 'inquiries'
+                ? 'bg-[#2457D6] text-white shadow-xs'
+                : 'border border-[#E5EAF2] bg-white text-[#64748B] hover:text-[#17233D]'
+            }`}
+          >
+            <Inbox className="h-4 w-4" />
+            Contact Inquiries ({inquiries.length})
+          </button>
         </div>
 
         {bannerMessage && (
@@ -364,133 +489,188 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* Projects Table */}
-        <div className="mt-6 overflow-hidden rounded-2xl border border-[#E5EAF2] bg-white shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E5EAF2] bg-[#F5F7FB] text-xs font-bold tracking-wider text-[#64748B] uppercase">
-                <tr>
-                  <th className="px-5 py-3.5">Project</th>
-                  <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">Links</th>
-                  <th className="px-4 py-3.5 text-center">Featured</th>
-                  <th className="px-4 py-3.5 text-center">Visibility</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5EAF2]">
-                {projects.map((proj) => (
-                  <tr key={proj.id} className="hover:bg-[#F9FBFF]">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={proj.previewImage}
-                          alt={proj.title}
-                          className="h-11 w-18 shrink-0 rounded-lg border border-[#E5EAF2] object-cover"
-                        />
-                        <div>
-                          <p className="font-semibold text-[#17233D]">{proj.title}</p>
-                          <p className="font-['JetBrains_Mono'] text-[11px] text-[#64748B]">
-                            {proj.repoName}
-                          </p>
+        {activeTab === 'projects' ? (
+          <div className="mt-5 overflow-hidden rounded-2xl border border-[#E5EAF2] bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#E5EAF2] bg-[#F5F7FB] text-xs font-bold tracking-wider text-[#64748B] uppercase">
+                  <tr>
+                    <th className="px-5 py-3.5">Project</th>
+                    <th className="px-4 py-3.5">Category</th>
+                    <th className="px-4 py-3.5">Links</th>
+                    <th className="px-4 py-3.5 text-center">Featured</th>
+                    <th className="px-4 py-3.5 text-center">Visibility</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5EAF2]">
+                  {projects.map((proj) => (
+                    <tr key={proj.id} className="hover:bg-[#F9FBFF]">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={proj.previewImage}
+                            alt={proj.title}
+                            className="h-11 w-18 shrink-0 rounded-lg border border-[#E5EAF2] object-cover"
+                          />
+                          <div>
+                            <p className="font-semibold text-[#17233D]">{proj.title}</p>
+                            <p className="font-['JetBrains_Mono'] text-[11px] text-[#64748B]">
+                              {proj.repoName}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className="rounded-md bg-[#EEF4FF] px-2.5 py-1 text-xs font-semibold text-[#2457D6]">
-                        {proj.category}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-xs">
-                      <div className="flex flex-col gap-1">
-                        <a
-                          href={proj.githubUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-[#17233D] hover:text-[#2457D6]"
-                        >
-                          GitHub Repo ↗
-                        </a>
-                        {proj.liveUrl ? (
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className="rounded-md bg-[#EEF4FF] px-2.5 py-1 text-xs font-semibold text-[#2457D6]">
+                          {proj.category}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-xs">
+                        <div className="flex flex-col gap-1">
                           <a
-                            href={proj.liveUrl}
+                            href={proj.githubUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-[#16A36A] hover:underline"
+                            className="font-medium text-[#17233D] hover:text-[#2457D6]"
                           >
-                            Live URL ↗
+                            GitHub Repo ↗
                           </a>
-                        ) : (
-                          <span className="text-[#64748B]">Source Only</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => updateProject(proj.id, { featured: !proj.featured })}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                          proj.featured
-                            ? 'bg-[#FEF3C7] text-[#B45309]'
-                            : 'bg-[#F5F7FB] text-[#64748B]'
-                        }`}
-                        title="Toggle featured"
-                      >
-                        <Star className="h-3.5 w-3.5" />
-                        {proj.featured ? 'Featured' : 'Standard'}
-                      </button>
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => updateProject(proj.id, { visible: !proj.visible })}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                          proj.visible
-                            ? 'bg-[#ECFDF5] text-[#16A36A]'
-                            : 'bg-[#F5F7FB] text-[#64748B]'
-                        }`}
-                        title="Toggle public visibility"
-                      >
-                        {proj.visible ? (
-                          <>
-                            <Eye className="h-3.5 w-3.5" /> Public
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" /> Hidden
-                          </>
-                        )}
-                      </button>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                          {proj.liveUrl ? (
+                            <a
+                              href={proj.liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-[#16A36A] hover:underline"
+                            >
+                              Live URL ↗
+                            </a>
+                          ) : (
+                            <span className="text-[#64748B]">Source Only</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-center">
                         <button
                           type="button"
-                          onClick={() => openEditModal(proj)}
-                          className="rounded-lg border border-[#E5EAF2] p-2 text-[#17233D] hover:border-[#2457D6]/40 hover:text-[#2457D6]"
-                          aria-label={`Edit ${proj.title}`}
+                          onClick={() => void updateProject(proj.id, { featured: !proj.featured })}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                            proj.featured
+                              ? 'bg-[#FEF3C7] text-[#B45309]'
+                              : 'bg-[#F5F7FB] text-[#64748B]'
+                          }`}
+                          title="Toggle featured"
                         >
-                          <Edit3 className="h-4 w-4" />
+                          <Star className="h-3.5 w-3.5" />
+                          {proj.featured ? 'Featured' : 'Standard'}
                         </button>
+                      </td>
+                      <td className="px-4 py-4 text-center">
                         <button
                           type="button"
-                          onClick={() => {
-                            deleteProject(proj.id);
-                            setBannerMessage(`Removed "${proj.title}" from catalog.`);
-                          }}
-                          className="rounded-lg border border-[#E5EAF2] p-2 text-[#64748B] hover:border-[#DC2626]/40 hover:text-[#DC2626]"
-                          aria-label={`Delete ${proj.title}`}
+                          onClick={() => void updateProject(proj.id, { visible: !proj.visible })}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                            proj.visible
+                              ? 'bg-[#ECFDF5] text-[#16A36A]'
+                              : 'bg-[#F5F7FB] text-[#64748B]'
+                          }`}
+                          title="Toggle public visibility"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {proj.visible ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5" /> Public
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" /> Hidden
+                            </>
+                          )}
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(proj)}
+                            className="rounded-lg border border-[#E5EAF2] p-2 text-[#17233D] hover:border-[#2457D6]/40 hover:text-[#2457D6]"
+                            aria-label={`Edit ${proj.title}`}
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void deleteProject(proj.id);
+                              setBannerMessage(`Removed "${proj.title}" from database.`);
+                            }}
+                            className="rounded-lg border border-[#E5EAF2] p-2 text-[#64748B] hover:border-[#DC2626]/40 hover:text-[#DC2626]"
+                            aria-label={`Delete ${proj.title}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {inquiries.length === 0 ? (
+              <div className="rounded-2xl border border-[#E5EAF2] bg-white p-12 text-center">
+                <p className="text-base font-bold text-[#17233D]">No Contact Inquiries Yet</p>
+                <p className="mt-1 text-sm text-[#64748B]">
+                  Inquiries submitted from the public Contact page will appear here directly from
+                  Neon PostgreSQL.
+                </p>
+              </div>
+            ) : (
+              inquiries.map((inq) => (
+                <div
+                  key={inq.id}
+                  className="rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-xs"
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-[#17233D]">{inq.name}</h3>
+                        <span className="text-xs text-[#64748B]">• {inq.company}</span>
+                        <span className="rounded-md bg-[#EEF4FF] px-2 py-0.5 text-xs font-semibold text-[#2457D6]">
+                          {inq.project_type}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#64748B]">
+                        {inq.email} {inq.budget ? `• Budget: ${inq.budget}` : ''} •{' '}
+                        {new Date(inq.created_at).toLocaleString()}
+                      </p>
+                    </div>
+
+                    <select
+                      value={inq.status}
+                      onChange={(e) =>
+                        void handleInquiryStatusChange(
+                          inq.id,
+                          e.target.value as 'new' | 'reviewed' | 'responded'
+                        )
+                      }
+                      aria-label={`Status for inquiry from ${inq.name}`}
+                      className="rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#17233D] focus:border-[#2457D6] focus:outline-none"
+                    >
+                      <option value="new">New</option>
+                      <option value="reviewed">Reviewed</option>
+                      <option value="responded">Responded</option>
+                    </select>
+                  </div>
+                  <p className="mt-3 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3.5 text-sm leading-relaxed text-[#17233D]">
+                    {inq.description}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Modal */}

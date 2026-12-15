@@ -44,6 +44,10 @@ export function isAdminAuthenticated(): boolean {
   return Boolean(expected && session && session === expected);
 }
 
+export function getAdminSessionToken(): string | null {
+  return sessionStorage.getItem(SESSION_TOKEN_KEY);
+}
+
 export function logoutAdmin(): void {
   sessionStorage.removeItem(SESSION_TOKEN_KEY);
 }

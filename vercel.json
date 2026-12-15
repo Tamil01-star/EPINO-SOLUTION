@@ -1,7 +1,12 @@
 {
+  "functions": {
+    "api/*.mjs": {
+      "includeFiles": "{server/**,src/data/projects.json}"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
