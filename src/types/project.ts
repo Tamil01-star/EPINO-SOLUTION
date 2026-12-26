@@ -1,5 +1,6 @@
 export type ProjectCategory =
   | 'Web Applications'
+  | 'UI Design'
   | 'AI Applications'
   | 'Educational Platforms'
   | 'Engineering Projects'

@@ -9,6 +9,7 @@ import { COMPANY_INFO } from '../data/company';
 
 const CATEGORIES: Array<'All Projects' | ProjectCategory> = [
   'All Projects',
+  'UI Design',
   'Web Applications',
   'AI Applications',
   'Educational Platforms',

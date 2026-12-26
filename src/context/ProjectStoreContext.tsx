@@ -34,7 +34,9 @@ function loadStoredProjects(): ProjectItem[] {
     if (!raw) return INITIAL_PROJECTS;
     const parsed = JSON.parse(raw) as ProjectItem[];
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      const existingIds = new Set(parsed.map((p) => p.id));
+      const missingBaseline = INITIAL_PROJECTS.filter((p) => !existingIds.has(p.id));
+      return missingBaseline.length > 0 ? [...parsed, ...missingBaseline] : parsed;
     }
   } catch {
     // Fallback to initial verified projects
