@@ -1,5 +1,29 @@
 [
   {
+    "id": "watch-new",
+    "repoName": "watch-new",
+    "title": "WATCH NEW",
+    "shortDescription": "Luxury timepiece e-commerce storefront featuring a 4-scene scroll-driven 120-frame canvas hero showcase, curated watch collections, filters, and slide-over bag.",
+    "fullDescription": "WATCH NEW is a minimalist luxury horology e-commerce platform built with warm champagne gold and ivory editorial aesthetics. It features a 4-scene scroll-driven 120-frame canvas hero animation, curated watch collections, full catalog filtering by category, price, movement, and strap, multi-angle product detail pages, wishlist, and slide-over shopping bag drawer.",
+    "category": "Web Applications",
+    "status": "Live Deployed",
+    "technologies": ["React", "TypeScript", "Tailwind CSS", "Canvas API", "Vite"],
+    "githubUrl": "",
+    "liveUrl": "https://watch-new-eight.vercel.app/",
+    "previewImage": "/projects/watch-new-preview.png",
+    "imagePosition": "top center",
+    "hasRealScreenshot": true,
+    "features": [
+      "4-scene scroll-driven 120-frame HTML5 Canvas hero reveal animation",
+      "Full watch catalog with live search, sorting, category, price, movement & strap filters",
+      "Multi-angle product detail pages with strap variants, specs, and wishlist toggle",
+      "Global search overlay, slide-over shopping bag drawer, and editorial luxury UI"
+    ],
+    "featured": true,
+    "visible": true,
+    "sourceType": "admin-added"
+  },
+  {
     "id": "epino-ai",
     "repoName": "EPINO-AI",
     "title": "EPINO AI",
