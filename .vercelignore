@@ -1,0 +1,11 @@
+Client/
+APIKey.csv
+.env
+.env.local
+tests/
+Screenshot*.png
+WhatsApp*.jpeg
+*.xlsx
+*.pdf
+*.mp4
+*.docx

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  CreditCard,
   Database,
   Edit3,
   Eye,
@@ -9,9 +10,11 @@ import {
   Layers,
   Lock,
   LogOut,
+  Mail,
   Plus,
   RefreshCw,
   RotateCcw,
+  Share2,
   Star,
   Trash2,
   Upload,
@@ -23,6 +26,7 @@ import {
   PROJECT_STAGES,
   ProjectCategory,
   ProjectItem,
+  ProjectPaymentItem,
   ProjectStatus,
   TrackedInquiry,
 } from '../types/project';
@@ -34,9 +38,13 @@ import {
   setupLocalAdminPasscode,
   verifyAdminPasscode,
 } from '../utils/adminAuth';
+import { GmailAutomationPanel } from '../components/admin/GmailAutomationPanel';
+import { SocialAcquisitionPanel } from '../components/admin/SocialAcquisitionPanel';
+import { PaymentManagementModal } from '../components/admin/PaymentManagementModal';
 
 const CATEGORIES: ProjectCategory[] = [
   'Web Applications',
+  'UI Design',
   'AI Applications',
   'Educational Platforms',
   'Engineering Projects',
@@ -141,13 +149,28 @@ export const AdminDashboardPage: React.FC = () => {
   const [confirmInput, setConfirmInput] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries' | 'gmail' | 'social'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'gmail') return 'gmail';
+    if (params.get('tab') === 'social') return 'social';
+    return 'projects';
+  });
   const [inquiries, setInquiries] = useState<TrackedInquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
   const [inquiryEditorOpen, setInquiryEditorOpen] = useState(false);
   const [editingInquiryId, setEditingInquiryId] = useState<number | null>(null);
   const [inquiryDraft, setInquiryDraft] = useState<InquiryDraft>(EMPTY_INQUIRY_DRAFT);
   const [inquiryFormError, setInquiryFormError] = useState('');
+  const [paymentModalInquiry, setPaymentModalInquiry] = useState<TrackedInquiry | null>(null);
+
+  const handlePaymentsChanged = useCallback(
+    (inquiryId: number, payments: ProjectPaymentItem[]) => {
+      setInquiries((prev) =>
+        prev.map((item) => (item.id === inquiryId ? { ...item, payments } : item))
+      );
+    },
+    []
+  );
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -177,6 +200,14 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     if (authed) {
       void loadInquiries();
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gmail_connected') === '1') {
+      setBannerMessage(`Connected Gmail account: ${params.get('email') || 'epinosolutions@gmail.com'}`);
+      setActiveTab('gmail');
+    } else if (params.get('gmail_error')) {
+      setBannerMessage(`Gmail OAuth notice: ${params.get('gmail_error')}`);
+      setActiveTab('gmail');
     }
   }, [authed, loadInquiries]);
 
@@ -526,7 +557,7 @@ export const AdminDashboardPage: React.FC = () => {
             </form>
           </div>
         </div>
-      </section>
+    </section>
     );
   }
 
@@ -615,7 +646,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Section Tabs */}
-        <div className="mt-5 flex gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('projects')}
@@ -643,6 +674,30 @@ export const AdminDashboardPage: React.FC = () => {
             <Inbox className="h-4 w-4" />
             Client Tracking & Inquiries ({inquiries.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('gmail')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === 'gmail'
+                ? 'bg-[#2457D6] text-white shadow-xs'
+                : 'border border-[#E5EAF2] bg-white text-[#64748B] hover:text-[#17233D]'
+            }`}
+          >
+            <Mail className="h-4 w-4" />
+            Client Intelligence & Gmail Automation
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('social')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === 'social'
+                ? 'bg-[#2457D6] text-white shadow-xs'
+                : 'border border-[#E5EAF2] bg-white text-[#64748B] hover:text-[#17233D]'
+            }`}
+          >
+            <Share2 className="h-4 w-4" />
+            Social Media Client Acquisition
+          </button>
         </div>
 
         {bannerMessage && (
@@ -661,7 +716,11 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'projects' ? (
+        {activeTab === 'social' ? (
+          <SocialAcquisitionPanel />
+        ) : activeTab === 'gmail' ? (
+          <GmailAutomationPanel onNotify={(msg) => setBannerMessage(msg)} />
+        ) : activeTab === 'projects' ? (
           <div className="mt-5 overflow-hidden rounded-2xl border border-[#E5EAF2] bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -850,6 +909,16 @@ export const AdminDashboardPage: React.FC = () => {
 
                       <button
                         type="button"
+                        onClick={() => setPaymentModalInquiry(inq)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFD3FA] bg-[#EEF4FF] px-3 py-1.5 text-xs font-semibold text-[#2457D6] hover:bg-[#DBEAFE]"
+                      >
+                        <CreditCard className="h-3.5 w-3.5" />
+                        Payment Management
+                        {inq.payments && inq.payments.length > 0 ? ` (${inq.payments.length})` : ''}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => void handleDeleteInquiry(inq)}
                         className="rounded-lg border border-[#E5EAF2] p-1.5 text-[#64748B] hover:border-[#DC2626]/40 hover:text-[#DC2626]"
                         aria-label={`Delete inquiry ${inq.trackingCode}`}
@@ -859,7 +928,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div className="mt-4 grid gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3">
                       <p className="text-[11px] font-semibold text-[#64748B] uppercase">Stage</p>
                       <p className="mt-0.5 text-xs font-bold text-[#17233D]">{inq.projectStage}</p>
@@ -882,6 +951,18 @@ export const AdminDashboardPage: React.FC = () => {
                       </p>
                       <p className="mt-0.5 text-xs font-bold text-[#17233D]">
                         {inq.estimatedDelivery || 'Not set'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-3">
+                      <p className="text-[11px] font-semibold text-[#64748B] uppercase">
+                        Payment Status
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold text-[#17233D]">
+                        {inq.payments && inq.payments.length > 0
+                          ? inq.payments[0].paymentEnabled
+                            ? `${inq.payments[0].paymentStatus} (${inq.payments[0].currency} ${inq.payments[0].requestedAmount.toLocaleString('en-IN')})`
+                            : 'Disabled'
+                          : 'Disabled'}
                       </p>
                     </div>
                   </div>
@@ -1331,6 +1412,14 @@ export const AdminDashboardPage: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {paymentModalInquiry && (
+        <PaymentManagementModal
+          inquiry={paymentModalInquiry}
+          onClose={() => setPaymentModalInquiry(null)}
+          onPaymentsChanged={handlePaymentsChanged}
+          onNotify={(msg) => setBannerMessage(msg)}
+        />
       )}
     </section>
   );

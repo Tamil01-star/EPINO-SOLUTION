@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/*.mjs": {
+    "api/**/*.mjs": {
       "includeFiles": "{server/**,src/data/projects.json}"
     }
   },

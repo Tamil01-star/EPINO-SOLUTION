@@ -14,6 +14,10 @@ import {
   trackProjectsByEmail,
   updateInquiryFromAdmin,
 } from './inquiryService.mjs';
+import { createGmailAutomationRouter } from './routes/gmailAutomationRoutes.mjs';
+import { createSocialAcquisitionRouter } from './routes/socialAcquisitionRoutes.mjs';
+import { createPaymentRouter } from './routes/paymentRoutes.mjs';
+import { runAutomationWorkerCycle } from './services/emailQueueManager.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -22,7 +26,19 @@ const app = express();
 const PORT = Number(process.env.API_PORT || 3001);
 
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+app.use(
+  express.json({
+    limit: '5mb',
+    verify: (req, _res, buf) => {
+      if (
+        req.url &&
+        (req.url.includes('/social/instagram/webhook') || req.url.includes('/payments/webhook'))
+      ) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  })
+);
 
 function requireAdmin(req, res, next) {
   const expected = (
@@ -308,6 +324,10 @@ app.patch('/api/inquiries/:id', requireAdmin, handlePatchInquiry);
 app.delete('/api/inquiries', requireAdmin, handleDeleteInquiry);
 app.delete('/api/inquiries/:id', requireAdmin, handleDeleteInquiry);
 
+app.use('/api', createGmailAutomationRouter(requireAdmin));
+app.use('/api', createSocialAcquisitionRouter(requireAdmin));
+app.use('/api', createPaymentRouter(requireAdmin));
+
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
   app.get(/^\/(?!api\/).*/, (_req, res) => {
@@ -320,6 +340,10 @@ ensureSchemaAndSeed()
     app.listen(PORT, '127.0.0.1', () => {
       console.log(`EPINO API server listening on http://127.0.0.1:${PORT} (Neon PostgreSQL connected)`);
     });
+    // Background email queue, follow-up scheduler, and Gmail inbox reply monitor (every 5 minutes)
+    setInterval(() => {
+      void runAutomationWorkerCycle();
+    }, 5 * 60 * 1000);
   })
   .catch((err) => {
     console.error('Failed to initialize Neon DB:', err);

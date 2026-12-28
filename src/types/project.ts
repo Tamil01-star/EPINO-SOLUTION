@@ -97,6 +97,51 @@ export const PROJECT_STAGES = [
 
 export type ProjectStage = (typeof PROJECT_STAGES)[number];
 
+export type PaymentStatus =
+  | 'Disabled'
+  | 'Pending'
+  | 'Payment Initiated'
+  | 'Paid'
+  | 'Failed'
+  | 'Cancelled'
+  | 'Expired';
+
+export interface ProjectPaymentItem {
+  id?: number;
+  paymentId: string;
+  inquiryId?: number;
+  projectId: string;
+  clientEmail?: string;
+  clientName?: string;
+  paymentDescription: string;
+  requestedAmount: number;
+  currency: string;
+  paymentStatus: PaymentStatus;
+  paymentEnabled: boolean;
+  dueDate: string | null;
+  gatewayProvider?: string;
+  gatewayOrderId?: string | null;
+  transactionId: string | null;
+  paymentCompletedAt: string | null;
+  createdAt?: string;
+  updatedAt: string;
+}
+
+export interface PaymentHistoryItem {
+  id: number;
+  paymentId: string;
+  inquiryId: number;
+  projectId: string;
+  eventType: string;
+  actor: string;
+  previousAmount: number | null;
+  newAmount: number | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  description: string;
+  createdAt: string;
+}
+
 export interface TrackedInquiry {
   id: number;
   trackingCode: string;
@@ -115,5 +160,6 @@ export interface TrackedInquiry {
   livePreviewUrl: string;
   createdAt: string;
   updatedAt: string;
+  payments?: ProjectPaymentItem[];
 }
 

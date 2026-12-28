@@ -75,10 +75,14 @@ function buildInquiryEmailHtml(inquiry, inquiryId, createdAt) {
               <td style="padding: 8px 0; color: #64748B;">Project Type</td>
               <td style="padding: 8px 0; font-weight: 600; color: #17233D;">${escapeHtml(inquiry.projectType)}</td>
             </tr>
-            <tr>
+            ${
+              inquiry.budget
+                ? `<tr>
               <td style="padding: 8px 0; color: #64748B;">Budget</td>
-              <td style="padding: 8px 0; font-weight: 600; color: #17233D;">${escapeHtml(inquiry.budget || 'Not specified')}</td>
-            </tr>
+              <td style="padding: 8px 0; font-weight: 600; color: #17233D;">${escapeHtml(inquiry.budget)}</td>
+            </tr>`
+                : ''
+            }
             <tr>
               <td style="padding: 8px 0; color: #64748B;">Tracking Code</td>
               <td style="padding: 8px 0; font-weight: 700; color: #2457D6;">EPINO-${inquiryId}</td>

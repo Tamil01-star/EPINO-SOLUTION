@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { createRequire } from 'node:module';
 import pg from 'pg';
+import { ensureEmailAutomationSchema } from './emailSchema.mjs';
+import { ensureSocialAcquisitionSchema } from './socialSchema.mjs';
+import { ensurePaymentSchema } from './paymentSchema.mjs';
 
 const { Pool } = pg;
 const require = createRequire(import.meta.url);
@@ -18,6 +21,9 @@ export function getPool() {
       ssl: { rejectUnauthorized: false },
       max: 10,
       idleTimeoutMillis: 30000,
+    });
+    pool.on('error', (err) => {
+      console.error('PostgreSQL pool idle error (recovering):', err.message);
     });
   }
   return pool;
@@ -148,6 +154,10 @@ export async function ensureSchemaAndSeed(forceReseed = false) {
         SET tracking_code = 'EPINO-' || id
         WHERE tracking_code IS NULL OR tracking_code = '';
       `);
+
+      await ensureEmailAutomationSchema(db);
+      await ensureSocialAcquisitionSchema(db);
+      await ensurePaymentSchema(db);
 
       const { rows } = await db.query('SELECT COUNT(*)::int AS count FROM epino_projects');
       if (forceReseed || rows[0].count === 0) {

@@ -1,4 +1,5 @@
 import { ensureSchemaAndSeed, getPool, mapRowToInquiry } from './db.mjs';
+import { getClientVisiblePaymentsMap, mapRowToPayment } from './paymentService.mjs';
 
 export const ALLOWED_STAGES = [
   'Inquiry Received',
@@ -35,11 +36,17 @@ export async function trackProjectsByEmail(emailInput) {
     [email]
   );
 
+  const projects = rows.map(mapRowToInquiry);
+  const paymentsMap = await getClientVisiblePaymentsMap(projects.map((p) => p.id));
+
   return {
     status: 200,
     body: {
       email,
-      projects: rows.map(mapRowToInquiry),
+      projects: projects.map((project) => ({
+        ...project,
+        payments: paymentsMap.get(project.id) || [],
+      })),
     },
   };
 }
@@ -50,7 +57,33 @@ export async function listAllInquiries() {
   const { rows } = await db.query(
     'SELECT * FROM epino_contact_inquiries ORDER BY updated_at DESC, created_at DESC'
   );
-  return { status: 200, body: { inquiries: rows.map(mapRowToInquiry) } };
+  const inquiries = rows.map(mapRowToInquiry);
+  const paymentsByInquiry = new Map();
+  if (inquiries.length > 0) {
+    const ids = inquiries.map((i) => i.id);
+    const payRes = await db.query(
+      `
+      SELECT * FROM epino_project_payments
+      WHERE inquiry_id = ANY($1::bigint[])
+      ORDER BY created_at DESC, id DESC
+      `,
+      [ids]
+    );
+    for (const pRow of payRes.rows) {
+      const key = Number(pRow.inquiry_id);
+      if (!paymentsByInquiry.has(key)) paymentsByInquiry.set(key, []);
+      paymentsByInquiry.get(key).push(mapRowToPayment(pRow));
+    }
+  }
+  return {
+    status: 200,
+    body: {
+      inquiries: inquiries.map((inq) => ({
+        ...inq,
+        payments: paymentsByInquiry.get(inq.id) || [],
+      })),
+    },
+  };
 }
 
 export async function createInquiryFromAdmin(payload) {

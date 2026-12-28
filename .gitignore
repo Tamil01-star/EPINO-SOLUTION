@@ -2,5 +2,9 @@ node_modules
 dist
 .env
 .env.local
+APIKey.csv
 .DS_Store
 *.log
+
+.vercel
+.env*

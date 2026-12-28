@@ -8,7 +8,6 @@ interface FormState {
   phone: string;
   company: string;
   projectType: string;
-  budget: string;
   description: string;
 }
 
@@ -27,7 +26,6 @@ const INITIAL_FORM: FormState = {
   phone: '',
   company: '',
   projectType: 'Web Application Development',
-  budget: '',
   description: '',
 };
 
@@ -110,7 +108,6 @@ export const ContactForm: React.FC = () => {
           phone: form.phone.trim(),
           company: form.company.trim(),
           projectType: form.projectType,
-          budget: form.budget.trim() || 'Not specified',
           description: form.description.trim(),
           source: 'EPINO Corporate Website',
         }),
@@ -236,34 +233,18 @@ export const ContactForm: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <div>
-          <label htmlFor="contact-phone" className="block text-xs font-semibold text-[#17233D]">
-            Mobile / Phone Number <span className="font-normal text-[#64748B]">(Optional)</span>
-          </label>
-          <input
-            id="contact-phone"
-            type="tel"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            placeholder="+91 98765 43210"
-            className="mt-1.5 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3.5 py-2.5 text-sm text-[#17233D] transition-colors focus:border-[#2457D6] focus:bg-white focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="contact-budget" className="block text-xs font-semibold text-[#17233D]">
-            Budget <span className="font-normal text-[#64748B]">(Optional)</span>
-          </label>
-          <input
-            id="contact-budget"
-            type="text"
-            value={form.budget}
-            onChange={(e) => setForm({ ...form, budget: e.target.value })}
-            placeholder="Estimated budget range (optional)"
-            className="mt-1.5 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3.5 py-2.5 text-sm text-[#17233D] transition-colors focus:border-[#2457D6] focus:bg-white focus:outline-none"
-          />
-        </div>
+      <div className="mt-5">
+        <label htmlFor="contact-phone" className="block text-xs font-semibold text-[#17233D]">
+          Mobile / Phone Number <span className="font-normal text-[#64748B]">(Optional)</span>
+        </label>
+        <input
+          id="contact-phone"
+          type="tel"
+          value={form.phone}
+          onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          placeholder="+91 98765 43210"
+          className="mt-1.5 w-full rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3.5 py-2.5 text-sm text-[#17233D] transition-colors focus:border-[#2457D6] focus:bg-white focus:outline-none"
+        />
       </div>
 
       <div className="mt-5">

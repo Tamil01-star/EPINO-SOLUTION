@@ -1,17 +1,89 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   Calendar,
   CheckCircle2,
   Clock,
+  CreditCard,
   ExternalLink,
+  Loader2,
   Mail,
   MessageSquareText,
   Phone,
   Search,
 } from 'lucide-react';
-import { PROJECT_STAGES, TrackedInquiry } from '../types/project';
+import { PROJECT_STAGES, ProjectPaymentItem, TrackedInquiry } from '../types/project';
+
+declare global {
+  interface Window {
+    Cashfree?: (options: { mode: 'sandbox' | 'production' }) => {
+      checkout: (options: {
+        paymentSessionId: string;
+        redirectTarget?: '_self' | '_blank' | '_top' | '_modal';
+      }) => Promise<{ error?: { message?: string }; paymentDetails?: unknown }>;
+    };
+  }
+}
+
+function loadCashfreeSdk(): Promise<void> {
+  if (typeof window !== 'undefined' && typeof window.Cashfree === 'function') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://sdk.cashfree.com/js/v3/cashfree.js"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Failed to load Cashfree Checkout SDK.')),
+        { once: true }
+      );
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Failed to load Cashfree Checkout SDK.'));
+    document.head.appendChild(script);
+  });
+}
+
+const PAYMENT_STATUS_BADGES: Record<string, string> = {
+  Pending: 'bg-[#FEF3C7] text-[#B45309]',
+  'Payment Initiated': 'bg-[#EEF4FF] text-[#2457D6]',
+  Paid: 'bg-[#ECFDF5] text-[#16A36A]',
+  Failed: 'bg-[#FEF2F2] text-[#DC2626]',
+  Cancelled: 'bg-[#F1F5F9] text-[#64748B]',
+  Expired: 'bg-[#FEF2F2] text-[#B91C1C]',
+};
+
+function formatCurrency(amount: number, currency = 'INR'): string {
+  try {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+function formatDueDate(dateStr: string | null): string {
+  if (!dateStr) return '';
+  const parsed = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
   new: { label: 'Received', badgeClass: 'bg-[#EEF4FF] text-[#2457D6]' },
@@ -31,6 +103,10 @@ export const TrackProjectPage: React.FC = () => {
   const [projects, setProjects] = useState<TrackedInquiry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [initiatingPaymentId, setInitiatingPaymentId] = useState<string | null>(null);
+  const [paymentFeedback, setPaymentFeedback] = useState<
+    Record<string, { type: 'info' | 'error'; message: string }>
+  >({});
 
   const runLookup = useCallback(async (emailToSearch: string) => {
     const clean = emailToSearch.trim();
@@ -66,11 +142,148 @@ export const TrackProjectPage: React.FC = () => {
     }
   }, []);
 
+  const verifyPaymentOnServer = useCallback(
+    async (paymentId: string, clientEmail: string) => {
+      try {
+        const res = await fetch('/api/payments/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paymentId, clientEmail }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          verified?: boolean;
+          paymentStatus?: string;
+          message?: string;
+          error?: string;
+        } | null;
+
+        if (data?.message || data?.error) {
+          setPaymentFeedback((prev) => ({
+            ...prev,
+            [paymentId]: {
+              type: data.paymentStatus === 'Paid' ? 'info' : res.ok ? 'info' : 'error',
+              message: data.message || data.error || 'Status checked.',
+            },
+          }));
+        }
+      } catch {
+        // Ignore silent verification network failure; user can click Refresh Status
+      } finally {
+        await runLookup(clientEmail);
+      }
+    },
+    [runLookup]
+  );
+
+  const handlePayNow = async (payment: ProjectPaymentItem) => {
+    setInitiatingPaymentId(payment.paymentId);
+    setPaymentFeedback((prev) => {
+      const next = { ...prev };
+      delete next[payment.paymentId];
+      return next;
+    });
+
+    try {
+      // Only send identifiers; amount & status are enforced strictly on the backend.
+      const res = await fetch('/api/payments/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId: payment.paymentId,
+          projectId: payment.projectId,
+          clientEmail: searchedEmail,
+        }),
+      });
+
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        provider?: string;
+        mode?: 'sandbox' | 'production';
+        paymentSessionId?: string | null;
+        checkoutUrl?: string | null;
+        message?: string;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        setPaymentFeedback((prev) => ({
+          ...prev,
+          [payment.paymentId]: {
+            type: res.status === 503 ? 'info' : 'error',
+            message:
+              data?.message ||
+              data?.error ||
+              'Online payment gateway is not yet available. No charge has been made.',
+          },
+        }));
+        return;
+      }
+
+      if (data.provider === 'cashfree' && data.paymentSessionId) {
+        await loadCashfreeSdk();
+        if (typeof window.Cashfree !== 'function') {
+          throw new Error('Cashfree Checkout could not be initialized.');
+        }
+        const cashfree = window.Cashfree({
+          mode: data.mode === 'production' ? 'production' : 'sandbox',
+        });
+        const checkoutResult = await cashfree.checkout({
+          paymentSessionId: data.paymentSessionId,
+          redirectTarget: '_modal',
+        });
+        if (checkoutResult?.error?.message) {
+          setPaymentFeedback((prev) => ({
+            ...prev,
+            [payment.paymentId]: {
+              type: 'error',
+              message: checkoutResult.error!.message!,
+            },
+          }));
+        }
+        // Always verify server-side with Cashfree — never trust client checkout callback alone
+        await verifyPaymentOnServer(payment.paymentId, searchedEmail);
+        return;
+      }
+
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+
+      setPaymentFeedback((prev) => ({
+        ...prev,
+        [payment.paymentId]: {
+          type: 'info',
+          message: 'Payment session initialized. Refresh status after completing checkout.',
+        },
+      }));
+    } catch (err) {
+      setPaymentFeedback((prev) => ({
+        ...prev,
+        [payment.paymentId]: {
+          type: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Unable to reach the payment service right now. Please try again later.',
+        },
+      }));
+    } finally {
+      setInitiatingPaymentId(null);
+    }
+  };
+
   useEffect(() => {
     if (initialEmail.trim()) {
-      void runLookup(initialEmail);
+      const returnPaymentId = searchParams.get('payment_id');
+      if (returnPaymentId) {
+        void verifyPaymentOnServer(returnPaymentId, initialEmail.trim());
+      } else {
+        void runLookup(initialEmail);
+      }
     }
-  }, [initialEmail, runLookup]);
+  }, [initialEmail, runLookup, searchParams, verifyPaymentOnServer]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,6 +546,166 @@ export const TrackProjectPage: React.FC = () => {
                         {item.description}
                       </p>
                     </div>
+
+                    {/* Payment Details — rendered ONLY when enabled by administrator */}
+                    {Array.isArray(item.payments) && item.payments.length > 0 && (
+                      <div className="mt-6 border-t border-[#E5EAF2] pt-5">
+                        <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#2457D6] uppercase">
+                          <CreditCard className="h-4 w-4" />
+                          Payment Details
+                        </div>
+
+                        <div className="mt-3 space-y-3">
+                          {item.payments
+                            .filter((p) => p.paymentEnabled && p.paymentStatus !== 'Disabled')
+                            .map((payment) => {
+                              const statusBadge =
+                                PAYMENT_STATUS_BADGES[payment.paymentStatus] ||
+                                'bg-[#F1F5F9] text-[#64748B]';
+                              const isPayable = ['Pending', 'Failed'].includes(
+                                payment.paymentStatus
+                              );
+                              const isBusy = initiatingPaymentId === payment.paymentId;
+                              const feedback = paymentFeedback[payment.paymentId];
+
+                              return (
+                                <div
+                                  key={payment.paymentId}
+                                  className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] p-4 sm:p-5"
+                                >
+                                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                    <div className="space-y-1">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-bold text-[#17233D]">
+                                          {payment.paymentDescription}
+                                        </span>
+                                        <span
+                                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge}`}
+                                        >
+                                          {payment.paymentStatus}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
+                                        <span>
+                                          Ref:{' '}
+                                          <strong className="font-['JetBrains_Mono'] text-[#17233D]">
+                                            {payment.paymentId}
+                                          </strong>
+                                        </span>
+                                        {payment.dueDate && (
+                                          <span>
+                                            Due Date:{' '}
+                                            <strong className="text-[#17233D]">
+                                              {formatDueDate(payment.dueDate)}
+                                            </strong>
+                                          </span>
+                                        )}
+                                        {payment.transactionId && (
+                                          <span>
+                                            Transaction ID:{' '}
+                                            <strong className="font-['JetBrains_Mono'] text-[#16A36A]">
+                                              {payment.transactionId}
+                                            </strong>
+                                          </span>
+                                        )}
+                                        {payment.paymentCompletedAt && (
+                                          <span>
+                                            Paid On:{' '}
+                                            <strong className="text-[#16A36A]">
+                                              {new Date(
+                                                payment.paymentCompletedAt
+                                              ).toLocaleDateString('en-IN', {
+                                                day: 'numeric',
+                                                month: 'long',
+                                                year: 'numeric',
+                                              })}
+                                            </strong>
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex flex-col items-start gap-2 sm:items-end">
+                                      <div className="text-left sm:text-right">
+                                        <p className="text-[11px] font-medium text-[#64748B]">
+                                          {payment.paymentStatus === 'Paid'
+                                            ? 'Amount Paid'
+                                            : 'Amount Due'}
+                                        </p>
+                                        <p className="text-2xl font-extrabold text-[#17233D]">
+                                          {formatCurrency(
+                                            payment.requestedAmount,
+                                            payment.currency
+                                          )}
+                                        </p>
+                                      </div>
+
+                                      {isPayable && (
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() => void handlePayNow(payment)}
+                                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2457D6] px-5 py-2.5 text-xs font-bold tracking-wide text-white uppercase transition-colors hover:bg-[#1D48B8] disabled:opacity-60"
+                                        >
+                                          {isBusy ? (
+                                            <>
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                              Initiating...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <CreditCard className="h-3.5 w-3.5" />
+                                              Pay Now
+                                            </>
+                                          )}
+                                        </button>
+                                      )}
+
+                                      {payment.paymentStatus === 'Payment Initiated' && (
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void verifyPaymentOnServer(
+                                              payment.paymentId,
+                                              searchedEmail
+                                            )
+                                          }
+                                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#BFD3FA] bg-white px-4 py-2 text-xs font-semibold text-[#2457D6] transition-colors hover:bg-[#EEF4FF] disabled:opacity-60"
+                                        >
+                                          Verify Status
+                                        </button>
+                                      )}
+
+                                      {payment.paymentStatus === 'Paid' && (
+                                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#16A36A]">
+                                          <CheckCircle2 className="h-3.5 w-3.5" />
+                                          Payment Confirmed
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {feedback && (
+                                    <div
+                                      role="status"
+                                      className={`mt-3 flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${
+                                        feedback.type === 'error'
+                                          ? 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
+                                          : 'border-[#BFD3FA] bg-[#EEF4FF] text-[#17233D]'
+                                      }`}
+                                    >
+                                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                      <span>{feedback.message}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}
