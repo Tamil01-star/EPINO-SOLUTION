@@ -6,6 +6,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  History,
   Inbox,
   Layers,
   Lock,
@@ -41,6 +42,7 @@ import {
 import { GmailAutomationPanel } from '../components/admin/GmailAutomationPanel';
 import { SocialAcquisitionPanel } from '../components/admin/SocialAcquisitionPanel';
 import { PaymentManagementModal } from '../components/admin/PaymentManagementModal';
+import { PaymentHistoryPanel } from '../components/admin/PaymentHistoryPanel';
 
 const CATEGORIES: ProjectCategory[] = [
   'Web Applications',
@@ -149,10 +151,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [confirmInput, setConfirmInput] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries' | 'gmail' | 'social'>(() => {
+  const [activeTab, setActiveTab] = useState<
+    'projects' | 'inquiries' | 'payments' | 'gmail' | 'social'
+  >(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('tab') === 'gmail') return 'gmail';
     if (params.get('tab') === 'social') return 'social';
+    if (params.get('tab') === 'payments') return 'payments';
     return 'projects';
   });
   const [inquiries, setInquiries] = useState<TrackedInquiry[]>([]);
@@ -676,6 +681,18 @@ export const AdminDashboardPage: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === 'payments'
+                ? 'bg-[#2457D6] text-white shadow-xs'
+                : 'border border-[#E5EAF2] bg-white text-[#64748B] hover:text-[#17233D]'
+            }`}
+          >
+            <History className="h-4 w-4" />
+            Payment History
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('gmail')}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${
               activeTab === 'gmail'
@@ -716,7 +733,9 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'social' ? (
+        {activeTab === 'payments' ? (
+          <PaymentHistoryPanel />
+        ) : activeTab === 'social' ? (
           <SocialAcquisitionPanel />
         ) : activeTab === 'gmail' ? (
           <GmailAutomationPanel onNotify={(msg) => setBannerMessage(msg)} />

@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   createPaymentRequestAdmin,
+  getAllPaymentsHistoryAdmin,
   getPaymentsForInquiryAdmin,
   handlePaymentWebhook,
   initiateClientPayment,
@@ -14,7 +15,10 @@ export function createPaymentRouter(requireAdmin) {
   // Admin endpoints — strictly protected by requireAdmin
   router.get('/payments', requireAdmin, async (req, res) => {
     try {
-      const result = await getPaymentsForInquiryAdmin(req.query?.inquiryId);
+      const result =
+        req.query?.scope === 'all' || !req.query?.inquiryId
+          ? await getAllPaymentsHistoryAdmin()
+          : await getPaymentsForInquiryAdmin(req.query?.inquiryId);
       return res.status(result.status).json(result.body);
     } catch (err) {
       return res

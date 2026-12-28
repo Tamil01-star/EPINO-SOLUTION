@@ -170,6 +170,54 @@ export async function getClientVisiblePaymentsMap(inquiryIds) {
 }
 
 /**
+ * Admin: Fetch all payments & audit history across all projects (requires admin auth).
+ */
+export async function getAllPaymentsHistoryAdmin() {
+  await ensureSchemaAndSeed();
+  const db = getPool();
+
+  const [paymentsRes, historyRes] = await Promise.all([
+    db.query(
+      'SELECT * FROM epino_project_payments ORDER BY COALESCE(payment_completed_at, updated_at) DESC, id DESC LIMIT 500'
+    ),
+    db.query(
+      'SELECT * FROM epino_payment_history ORDER BY created_at DESC, id DESC LIMIT 300'
+    ),
+  ]);
+
+  const payments = paymentsRes.rows.map(mapRowToPayment);
+  const history = historyRes.rows.map(mapRowToPaymentHistory);
+
+  const summary = {
+    totalRequests: payments.length,
+    paidCount: 0,
+    pendingCount: 0,
+    totalPaidInr: 0,
+    totalPendingInr: 0,
+  };
+
+  for (const p of payments) {
+    if (p.paymentStatus === 'Paid') {
+      summary.paidCount += 1;
+      if (p.currency === 'INR') summary.totalPaidInr += p.requestedAmount;
+    } else if (p.paymentEnabled && ['Pending', 'Payment Initiated', 'Failed'].includes(p.paymentStatus)) {
+      summary.pendingCount += 1;
+      if (p.currency === 'INR') summary.totalPendingInr += p.requestedAmount;
+    }
+  }
+
+  return {
+    status: 200,
+    body: {
+      gateway: getActiveGatewayProvider(),
+      summary,
+      payments,
+      history,
+    },
+  };
+}
+
+/**
  * Admin: Fetch all payments (and history) for a specific project inquiry.
  */
 export async function getPaymentsForInquiryAdmin(inquiryIdInput) {

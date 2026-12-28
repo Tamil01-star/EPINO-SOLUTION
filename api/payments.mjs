@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   createPaymentRequestAdmin,
+  getAllPaymentsHistoryAdmin,
   getPaymentsForInquiryAdmin,
   updatePaymentRequestAdmin,
 } from '../server/paymentService.mjs';
@@ -27,7 +28,10 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const result = await getPaymentsForInquiryAdmin(req.query?.inquiryId);
+      const result =
+        req.query?.scope === 'all' || !req.query?.inquiryId
+          ? await getAllPaymentsHistoryAdmin()
+          : await getPaymentsForInquiryAdmin(req.query?.inquiryId);
       return res.status(result.status).json(result.body);
     }
 
