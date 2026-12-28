@@ -623,11 +623,11 @@ export async function initiateClientPayment(payload) {
     };
   }
 
-  // Future Cashfree path: store gatewayOrderId & session ID, move status to 'Payment Initiated'
+  // Store gatewayOrderId & session ID while keeping status as Pending
+  // (never stuck on 'Payment Initiated' if client closes checkout without paying).
   await db.query(
     `
     UPDATE epino_project_payments SET
-      payment_status = 'Payment Initiated',
       gateway_provider = $2,
       gateway_order_id = $3,
       gateway_payment_session_id = $4,
@@ -651,8 +651,8 @@ export async function initiateClientPayment(payload) {
     previousAmount: payment.requestedAmount,
     newAmount: payment.requestedAmount,
     previousStatus: payment.paymentStatus,
-    newStatus: 'Payment Initiated',
-    description: `Gateway order initiated via ${gatewayRes.provider}`,
+    newStatus: payment.paymentStatus,
+    description: `Gateway order created via ${gatewayRes.provider}`,
     metadata: { gatewayOrderId: gatewayRes.gatewayOrderId || null },
   });
 

@@ -118,7 +118,7 @@ function normalizeCashfreeStatus(orderStatus, payments = []) {
     };
   }
   return {
-    status: 'Payment Initiated',
+    status: 'Pending',
     transactionId: latestTxn?.cf_payment_id ? String(latestTxn.cf_payment_id) : null,
     completedAt: null,
   };

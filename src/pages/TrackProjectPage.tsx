@@ -562,9 +562,11 @@ export const TrackProjectPage: React.FC = () => {
                               const statusBadge =
                                 PAYMENT_STATUS_BADGES[payment.paymentStatus] ||
                                 'bg-[#F1F5F9] text-[#64748B]';
-                              const isPayable = ['Pending', 'Failed'].includes(
-                                payment.paymentStatus
-                              );
+                              const isPayable = [
+                                'Pending',
+                                'Payment Initiated',
+                                'Failed',
+                              ].includes(payment.paymentStatus);
                               const isBusy = initiatingPaymentId === payment.paymentId;
                               const feedback = paymentFeedback[payment.paymentId];
 
