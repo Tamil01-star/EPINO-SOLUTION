@@ -10,7 +10,7 @@
     "technologies": ["React", "TypeScript", "Tailwind CSS", "Canvas API", "Vite"],
     "githubUrl": "",
     "liveUrl": "https://watch-new-eight.vercel.app/",
-    "previewImage": "/projects/watch-new-preview.png",
+    "previewImage": "/projects/watch-new-preview.jpg",
     "imagePosition": "top center",
     "hasRealScreenshot": true,
     "features": [
